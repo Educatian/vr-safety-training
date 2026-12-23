@@ -60,6 +60,7 @@ namespace Jobsite.Runtime
         public static bool FullView;
         private bool fullApplied;
         private GameObject expandIcon, collapseIcon;
+        private RectTransform viewButton;
 
         public static void ToggleFullView() => FullView = !FullView;
         private Vector3 frameScaleOrig;
@@ -473,6 +474,11 @@ namespace Jobsite.Runtime
             {
                 var col = bg.color; col.a = FullView ? 0.93f : 1f; UiKit.Skin(bg, col, FullView ? 16f : 26f);   // handheld: solid glass, or the bumpers show through
             }
+            // Full view: the X stands beside the page, where it can't cover a line that scrolls under it.
+            if (viewButton != null) { viewButton.SetParent(FullView ? frame : screenRect, false); viewButton.SetAsLastSibling(); }   // the page masks its own children
+            if (viewButton != null && canvas != null && FullView)
+                viewButton.anchoredPosition = new Vector2(Mathf.Min(54f, (((RectTransform)canvas.transform).rect.width - frame.rect.width) * .5f - 4f), -8f);
+            else if (viewButton != null) viewButton.anchoredPosition = new Vector2(-8f, -8f);
             if (expandIcon != null) expandIcon.SetActive(!FullView);
             if (collapseIcon != null) collapseIcon.SetActive(FullView);
         }
@@ -484,7 +490,7 @@ namespace Jobsite.Runtime
             var go = new GameObject("FullViewButton", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(screenRect, false);
             go.transform.SetAsLastSibling();
-            var r = (RectTransform)go.transform;
+            var r = viewButton = (RectTransform)go.transform;
             r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.sizeDelta = new Vector2(46, 46); r.anchoredPosition = new Vector2(-8, -8);
             UiKit.Skin(go.GetComponent<Image>(), UiKit.Hover, 10f);
             go.GetComponent<Button>().onClick.AddListener(() => { AudioDirector.Play("click"); ToggleFullView(); });
