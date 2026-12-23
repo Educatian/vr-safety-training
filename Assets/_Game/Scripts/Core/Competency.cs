@@ -98,7 +98,7 @@ namespace Jobsite.Core
 
         // Standards the learner handled worst this shift (for "review these" feedback).
         public IEnumerable<(string cfr, float mean, int n)> ByStandard() =>
-            rows.Where(r => r.Cfr.Length > 0).GroupBy(r => r.Cfr)
+            rows.Where(r => r.Cfr.Length > 0).GroupBy(r => r.Cfr.Replace("29 CFR ", ""))   // steps and conditions cite the same rule two ways
                 .Select(g => (g.Key, g.Average(r => r.Score), g.Count())).OrderBy(t => t.Item2);
 
         // Scoring rules: numbers live in the ECD model (EvidenceModel / Resources/ecd.json).

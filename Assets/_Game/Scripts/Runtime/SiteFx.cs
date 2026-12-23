@@ -16,7 +16,7 @@ namespace Jobsite.Runtime
 
         Canvas canvas;
         Image flash;
-        Text toast; RectTransform toastCard; float toastFrom;
+        Text toast; RectTransform toastCard; float toastFrom; bool fullPage;
         Image rim; Color rimColor; float rimLevel, trauma;
         RectTransform stopBand; CanvasGroup stopFade; Text stopSub; float stopFrom = -9f;
         RectTransform finder;
@@ -81,7 +81,7 @@ namespace Jobsite.Runtime
         // ---- API ----------------------------------------------------------------------------------------------------
         public static void Viewfinder(bool photographable) => I.finderOn = photographable;
 
-        public static void Toast(string text) { var i = I; i.toast.text = text; i.toastFrom = Time.unscaledTime; i.toastUntil = Time.unscaledTime + 2.6f; LastToast = text; }
+        public static void Toast(string text) { var i = I; var d = FindFirstObjectByType<ShiftDirector>(); i.fullPage = d != null && d.MenuOpen && FirstPersonTablet.FullView; i.toast.text = text; i.toastFrom = Time.unscaledTime; i.toastUntil = Time.unscaledTime + 2.6f; LastToast = text; }
 
         public static void Flash(Color c, float seconds) { var i = I; i.flashColor = c; i.flashDur = seconds; i.flashUntil = Time.unscaledTime + seconds; }
 
@@ -195,6 +195,8 @@ namespace Jobsite.Runtime
             // toast
             var now = Time.unscaledTime; var ta = Mathf.Clamp01((toastUntil - now) / .3f);
             toastCard.gameObject.SetActive(ta > 0f);
+            // Over a full-view page the usual spot is the page's own title, so the toast goes below the page, right of the captions.
+            toastCard.anchorMin = toastCard.anchorMax = fullPage ? new Vector2(.74f, .07f) : new Vector2(.5f, .86f);
             if (ta > 0f)
             {
                 var inn = UiKit.Back((now - toastFrom) / .28f); toastCard.GetComponent<CanvasGroup>().alpha = Mathf.Min(ta, Mathf.Clamp01((now - toastFrom) / .15f));

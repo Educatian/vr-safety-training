@@ -147,6 +147,7 @@ namespace Jobsite.Runtime
         private void Walk(Vector2 axis, bool hurry)
         {
             axis = Vector2.ClampMagnitude(axis, 1);
+            if (controller.isGrounded && fallSpeed < -10f) director.Say("Dolores: You just fell a full story! Watch every edge and every hole up there.");
             fallSpeed = controller.isGrounded ? -2 : fallSpeed - 18 * Time.deltaTime;
             var speed = hurry ? 2.5f : 1.4f;
             controller.Move((transform.forward * axis.y * speed + transform.right * axis.x * speed + Vector3.up * fallSpeed) * Time.deltaTime);

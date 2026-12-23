@@ -191,7 +191,8 @@ namespace Jobsite.Runtime
                 Readout = HandsOnRules.FeetInches(Vector3.Distance(pointA.Value, p));
                 SetHint($"LASER MEASURE · {Readout} · aim at the other end, E to read · Q cancel");
             }
-            if (!Primary() || !aimed) return;
+            if (!Primary()) return;
+            if (!aimed) { SetHint("LASER MEASURE · no reading: nothing solid there. Aim at an edge · Q cancel"); return; }
             if (!pointA.HasValue)
             {
                 pointA = p; markA.position = p; markA.gameObject.SetActive(true); AudioDirector.Play("click");
@@ -585,30 +586,15 @@ namespace Jobsite.Runtime
 
         private void BuildSling(bool defective)
         {
-            const int n = 18;
-            var strap = Unlit(new Color(.95f, .78f, .15f));
-            var bad = defective ? 7 : -1;
-            for (var i = 0; i < n; i++)
+            const float ax = 0.17f, az = 0.07f; const int spots = 18;
+            SlingKit.Build(item, ax, az, 0.05f, 0.007f, false, defective ? 150f : -1f);
+            for (var i = 0; i < spots; i++)
             {
-                var a0 = i * Mathf.PI * 2f / n; var a1 = (i + 1) * Mathf.PI * 2f / n;
-                var p0 = new Vector3(Mathf.Cos(a0) * 0.2f, 0, Mathf.Sin(a0) * 0.08f);
-                var p1 = new Vector3(Mathf.Cos(a1) * 0.2f, 0, Mathf.Sin(a1) * 0.08f);
-                var mid = (p0 + p1) / 2f; var dir = p1 - p0;
-                var outward = new Vector3(mid.x / 0.2f, 0, mid.z / 0.08f).normalized;
-                var seg = Mesh(i == bad ? "StrapCut" : "Strap", item, PrimitiveType.Cube, mid, new Vector3(dir.magnitude * 1.05f, 0.05f, 0.006f), strap);
-                seg.localRotation = Quaternion.LookRotation(outward, Vector3.up);   // length along the loop, thickness outward
-                if (i == bad)
-                {
-                    // Cut through the webbing: red warning core yarn exposed, edges frayed.
-                    var core = Mesh("RedCore", item, PrimitiveType.Cube, mid + outward * 0.006f, new Vector3(dir.magnitude * 0.5f, 0.018f, 0.004f), Unlit(new Color(.85f, .1f, .08f)));
-                    core.localRotation = seg.localRotation;
-                    var fray = Mesh("Fray", item, PrimitiveType.Cube, mid + outward * 0.004f + Vector3.up * 0.026f, new Vector3(dir.magnitude * 0.7f, 0.012f, 0.008f), Unlit(new Color(.98f, .9f, .6f)));
-                    fray.localRotation = seg.localRotation * Quaternion.Euler(0, 0, 9);
-                    hotspots.Add((mid + outward * 0.008f, outward, true));
-                }
-                else if (i % 5 == 1) hotspots.Add((mid + outward * 0.006f, outward, false));
+                var bad = defective && i == 7; if (!bad && i % 5 != 1) continue;
+                var a = (i + .5f) * Mathf.PI * 2f / spots;      // i = 7 is the cut, 150 degrees
+                var outward = new Vector3(Mathf.Cos(a) / ax, 0, Mathf.Sin(a) / az).normalized;
+                hotspots.Add((new Vector3(Mathf.Cos(a) * ax, 0, Mathf.Sin(a) * az) + outward * 0.006f, outward, bad));
             }
-            Mesh("Tag", item, PrimitiveType.Cube, new Vector3(0.21f, 0f, 0f), new Vector3(0.012f, 0.05f, 0.035f), Unlit(new Color(.2f, .45f, .85f)));
         }
 
         // ---------- judging (install / inspect attempts) ----------

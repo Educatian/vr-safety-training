@@ -364,7 +364,7 @@ namespace Jobsite.Runtime
         {
             Current = Phase.Briefing; MenuOpen = true;
             Quiz = new QuizSession(Episode.ToolboxQuiz(), Seed);
-            Say("Dolores: You're in. Put the controls in order, then three quick questions.");
+            Say("Dolores: You're in. Put the controls in order, then a few quick questions.");
             tablet.Refresh();
         }
 
@@ -653,7 +653,7 @@ namespace Jobsite.Runtime
         {
             if (string.IsNullOrEmpty(c.RequirementPlain)) return;
             var rng = new System.Random(Seed ^ c.Id.Length * 6151);
-            var others = conditions.Where(x => x != null && x.Cfr != c.Cfr && !string.IsNullOrEmpty(x.RequirementPlain) && x.RequirementPlain != c.RequirementPlain)
+            var others = conditions.Where(x => x != null && x.Cfr != c.Cfr && !string.IsNullOrEmpty(x.RequirementPlain) && !RuleText.SaysTheSame(x.RequirementPlain, c.RequirementPlain))
                 .Select(x => x.RequirementPlain).Distinct().OrderBy(x => x, StringComparer.Ordinal).OrderBy(_ => rng.Next()).Take(2).ToList();
             if (others.Count < 2) return;
             ruleCorrect = rng.Next(3);

@@ -57,6 +57,35 @@ namespace Jobsite.PlayTests
             Assert.That(lost, Is.Empty, $"EP{ep}: a player on foot can't get near these. Biggest solids: {biggest}");
         }
 
+        // Episode 3 is about the deck. It had no way up, and nothing to stop a walk off its edge.
+        [UnityTest]
+        public IEnumerator TheDeck_CanBeClimbed_AndHoldsYouOnEveryEdge()
+        {
+            yield return Shift(3);
+            var player = Object.FindFirstObjectByType<SitePlayer>(); var d = Object.FindFirstObjectByType<ShiftDirector>();
+            var up = Object.FindObjectsByType<AccessPoint>(FindObjectsSortMode.None).Single(a => a.name == "StairTower");
+            up.Use(player); Physics.SyncTransforms();
+            var start = player.transform.position; Assert.That(start.y, Is.GreaterThan(4f));
+            player.GetComponent<CharacterController>().enabled = false; Physics.SyncTransforms();
+            var seen = new HashSet<(int, int)> { (0, 0) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0));
+            Vector3 At((int x, int z) c) => new Vector3(start.x + c.x * Cell, start.y, start.z + c.z * Cell);
+            var off = new List<Vector3>();
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    var n = (c.Item1 + dx, c.Item2 + dz); var p = At(n); if (seen.Contains(n)) continue;
+                    if (Physics.CheckCapsule(p + Vector3.up * .45f, p + Vector3.up * 1.5f, Radius, ~0, QueryTriggerInteraction.Ignore)) continue;
+                    seen.Add(n);
+                    if (Physics.Raycast(p + Vector3.up * .3f, Vector3.down, .6f, ~0, QueryTriggerInteraction.Ignore)) queue.Enqueue(n); else off.Add(p);
+                }
+            }
+            Assert.That(off.Where(p => p.x < 34 || p.x > 52 || p.z < 26 || p.z > 38), Is.Empty, "walked off the deck");
+            var lost = d.Conditions.Where(c => c.PhotoBounds.min.y > 3f && !seen.Any(s => Vector3.Distance(At(s), c.PhotoBounds.ClosestPoint(At(s))) < Near)).Select(c => c.Id).ToList();
+            Assert.That(lost, Is.Empty);
+        }
+
         [UnityTest]
         public IEnumerator CordsAreSteppedOver_AndTheCraneIsNoBiggerThanItLooks()
         {

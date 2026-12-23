@@ -19,6 +19,7 @@ namespace Jobsite.Runtime
         [SerializeField] private Image flash;
         private EnergySource energy = EnergySource.Gravity;
         private int probability = 3, severity = 3;
+        private SiteCondition scored;
         private string reopened;            // condition id the learner re-opened after logging it compliant
         private bool confirmEarlyEnd;       // "Finish shift" before the whistle asks once
         private string chatDraft = "";      // unsent crew-chat text, kept across page rebuilds
@@ -144,6 +145,7 @@ namespace Jobsite.Runtime
             }
             else if (state == HazardState.Latent || state == HazardState.Lapsed)
             {
+                if (scored != target) { scored = target; probability = severity = 3; energy = EnergySource.Gravity; }   // the last report's scores are not this one's
                 Label("ENERGY SOURCE", 20, Accent);
                 EnergyGrid();
                 Scale("Probability", "how likely today", probability, v => { probability = v; Refresh(); });
@@ -475,8 +477,9 @@ namespace Jobsite.Runtime
                 Label($"Level {director.Career.Level} · {Career.Rank(director.Career.Level)}", 22, Ink);
                 Label("COMPLETION RECORD", 22, Accent);
                 Label($"Student {(string.IsNullOrEmpty(GameSettings.LearnerId) ? "(practice, not signed in)" : GameSettings.LearnerId)} · Class {(string.IsNullOrEmpty(GameSettings.ClassCode) ? "-" : GameSettings.ClassCode)} · {System.DateTime.Now:yyyy-MM-dd}", 20, Ink);
-                Label("Completion code: " + (director.CompletionCode ?? "sending..."), 26, UiKit.Ink);
-                Label("Give this code to your instructor. Training record only: not an OSHA 10/30 card or a competent-person designation.", 17, Ink);
+                var noCode = director.CompletionCode == "offline";
+                Label(noCode ? "No completion code: the course server did not answer" : "Completion code: " + (director.CompletionCode ?? "sending..."), 26, UiKit.Ink);
+                Label((noCode ? "Show this page to your instructor." : "Give this code to your instructor.") + " Training record only: not an OSHA 10/30 card or a competent-person designation.", 17, Ink);
                 return;
             }
             ToolboxTalkWriter();
@@ -617,7 +620,7 @@ namespace Jobsite.Runtime
                 if (m < .8f) Label("On the job: " + KsaInfo.OnTheJob(k), 18, Ink);
             }
             var review = director.Competence.ByStandard().Where(t => t.mean < .8f).Take(3).ToList();
-            if (review.Count > 0) Label("Review before next shift: " + string.Join(" · ", review.Select(t => $"{t.cfr} ({t.mean:P0})")), 18, Accent);
+            if (review.Count > 0) Label("Review before next shift, 29 CFR: " + string.Join(" · ", review.Select(t => $"{t.cfr} ({t.mean:P0})")), 18, Accent);
         }
 
         // Crew conversation: transcript + typed question (online LLM, see docs/Deploy.md; offline fallback).

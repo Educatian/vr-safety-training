@@ -122,7 +122,7 @@ namespace Jobsite.Runtime
                 nowBar.gameObject.SetActive(progress >= 0f); if (progress >= 0f) nowBar.Set(progress);
             }
             usedTablet |= director.MenuOpen && director.Current == ShiftDirector.Phase.Shift && Input(k => k.tabKey); usedMap |= Input(k => k.mKey);
-            hints.gameObject.SetActive(shift && !MobileControls.Active && !GamepadSupport.Active && !(usedTablet && usedMap));
+            hints.gameObject.SetActive(shift && !HandsOn.Active && !MobileControls.Active && !GamepadSupport.Active && !(usedTablet && usedMap));
             if (!shift) return;
             Tick(fixedText, director.FixedCount, ref shownFixed, UiKit.Good); Tick(openText, director.OpenCount, ref shownOpen, UiKit.Accent);
             incidentLabel.text = director.Session.NearMisses + director.Session.Recordables == 1 ? "incident" : "incidents";

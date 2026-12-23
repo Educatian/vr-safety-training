@@ -19,6 +19,14 @@ namespace Jobsite.Tests
         }
 
         [Test]
+        public void ARuleThatSaysTheSame_IsNotAWrongAnswer()
+        {
+            Assert.That(RuleText.SaysTheSame("Cover or guard holes; covers secured and marked HOLE.", "Covers secured against displacement and marked HOLE or COVER."), Is.True);
+            Assert.That(RuleText.SaysTheSame("Cover or guard holes; covers secured and marked HOLE.", "Midrails sit midway between the top rail and the deck."), Is.False);
+            Assert.That(RuleText.SaysTheSame("Keep spoil and equipment at least 2 ft from the edge.", "Trenches 4 ft or deeper need a ladder within 25 ft of travel."), Is.False);
+        }
+
+        [Test]
         public void FullCredit_ForFindTagRiskAndEngineeredFix()
         {
             var ev = new HazardEvidence { Detected = true, TagCorrect = true, RiskDeviation = 1, AppliedControl = ControlLevel.Engineering };

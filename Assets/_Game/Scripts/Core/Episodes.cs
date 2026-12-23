@@ -116,7 +116,7 @@ namespace Jobsite.Core
                 new[]
                 {
                     new CameraShot(V(30, 18, 16), V(36, 13, 22), V(46, 4, 32), 6f),
-                    new CameraShot(V(30.5f, 1.6f, 30), V(31, 4.6f, 30.5f), V(33.6f, 4.8f, 32), 5f),
+                    new CameraShot(V(29.6f, 1.6f, 35.2f), V(30.2f, 4.2f, 34.8f), V(33.9f, 4.2f, 32), 5f),
                     new CameraShot(V(45.5f, 6.1f, 33), V(44.5f, 6f, 32), V(41.6f, 4.2f, 30.6f), 6f),
                 },
                 new[]

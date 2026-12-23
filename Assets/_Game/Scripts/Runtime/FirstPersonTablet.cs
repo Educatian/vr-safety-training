@@ -575,7 +575,7 @@ namespace Jobsite.Runtime
                 : Mathf.MoveTowards(raise, open ? 1f : 0f, Time.unscaledDeltaTime / 0.28f);
             var e = raise * raise * (3f - 2f * raise);     // smoothstep
 
-            var carrying = director.Carrying && !open;
+            var carrying = director.Carrying && !open && !HandsOn.Active;
             model.gameObject.SetActive(e > 0.01f && !FullView || carrying);
             if (tablet != null) tablet.gameObject.SetActive(e > 0.01f);
             if (screen != null) screen.gameObject.SetActive(e > 0.01f);
