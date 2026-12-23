@@ -18,17 +18,18 @@ namespace Jobsite.Runtime
 
         private void Start()
         {
-            var font = Resources.Load<Font>("Fonts/BarlowCondensed-SemiBold") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
             var go = new GameObject("NameTag", typeof(Canvas), typeof(CanvasGroup));
             label = go.transform;
             label.SetParent(transform, false);
             label.localPosition = Vector3.up * height;
-            label.localScale = Vector3.one * 0.005f;                   // ~1 m wide at 200 px
+            label.localScale = Vector3.one * 0.0036f;
             go.GetComponent<Canvas>().renderMode = RenderMode.WorldSpace;
             ((RectTransform)label).sizeDelta = new Vector2(420, 90);
             group = go.GetComponent<CanvasGroup>(); group.interactable = group.blocksRaycasts = false;
-            Line(label, displayName, 44, Color.white, new Vector2(0, 0.42f), Vector2.one, font);
-            Line(label, trade, 28, new Color(1f, .78f, .1f), Vector2.zero, new Vector2(1, 0.45f), font);
+            var plate = UiKit.Strip(label, "Plate", Vector2.one * .5f, Vector2.one * .5f, Vector2.zero, 0, new RectOffset(20, 20, 8, 10));
+            var bg = UiKit.Skin(plate.gameObject.AddComponent<Image>(), UiKit.A(UiKit.Bg, .74f), 12f); bg.raycastTarget = false;
+            var words = UiKit.Label(plate, trade == "" ? displayName : displayName + "\n<size=24><color=#FFB81C>" + trade + "</color></size>", 38, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter, true);
+            words.supportRichText = true; words.horizontalOverflow = HorizontalWrapMode.Overflow; words.lineSpacing = .9f;
         }
 
         private void LateUpdate()
@@ -37,17 +38,7 @@ namespace Jobsite.Runtime
             if (cam == null || label == null) return;
             label.rotation = Quaternion.LookRotation(label.position - cam.transform.position);
             var d = Vector3.Distance(cam.transform.position, label.position);
-            group.alpha = Hidden ? 0f : Mathf.Clamp01((14f - d) / 4f);   // full inside 10 m, gone past 14 m
-        }
-
-        static void Line(Transform parent, string text, int size, Color color, Vector2 min, Vector2 max, Font font)
-        {
-            var t = new GameObject("Text", typeof(RectTransform), typeof(Text), typeof(Outline)).GetComponent<Text>();
-            t.transform.SetParent(parent, false);
-            var rt = t.rectTransform; rt.anchorMin = min; rt.anchorMax = max; rt.offsetMin = rt.offsetMax = Vector2.zero;
-            t.text = text; t.font = font; t.fontSize = size; t.color = color; t.alignment = TextAnchor.MiddleCenter;
-            t.horizontalOverflow = HorizontalWrapMode.Overflow; t.verticalOverflow = VerticalWrapMode.Overflow; t.raycastTarget = false;
-            t.GetComponent<Outline>().effectColor = new Color(0, 0, 0, .8f);
+            group.alpha = Hidden ? 0f : Mathf.Clamp01((14f - d) / 4f) * Mathf.Clamp01((d - 2.6f) / 1.2f);   // gone past 14 m, and up close where the talk prompt names them
         }
     }
 }

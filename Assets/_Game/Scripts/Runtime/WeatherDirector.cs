@@ -44,6 +44,7 @@ namespace Jobsite.Runtime
                 trees.Add((r.transform, r.transform.rotation, Random.value * 10f));
             rainAudio = Loop("rain_loop"); windAudio = Loop("wind_loop");
             skyBlend = Target(Current);
+            SiteLight.Apply(skyBlend);
         }
 
         private AudioSource Loop(string clip)
@@ -86,7 +87,7 @@ namespace Jobsite.Runtime
                 sun.shadowStrength = Mathf.Lerp(1f, 0.35f, skyBlend);
             }
             RenderSettings.fogEndDistance = Mathf.Lerp(fogEndBase, fogEndBase * 0.35f, skyBlend);
-            RenderSettings.ambientIntensity = Mathf.Lerp(1f, 0.75f, skyBlend);
+            SiteLight.Apply(skyBlend);
             var sky = RenderSettings.skybox;
             if (sky != null && sky.HasProperty("_Exposure"))
             {

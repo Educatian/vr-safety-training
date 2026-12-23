@@ -16,7 +16,9 @@ namespace Jobsite.Runtime
 
         Canvas canvas;
         Image flash;
-        Text toast;
+        Text toast; RectTransform toastCard; float toastFrom;
+        Image rim; Color rimColor; float rimLevel, trauma;
+        RectTransform stopBand; CanvasGroup stopFade; Text stopSub; float stopFrom = -9f;
         RectTransform finder;
         readonly List<Image> brackets = new List<Image>();
         float flashUntil, flashDur, toastUntil, shakeUntil, shakeAmp, finderLock;
@@ -37,21 +39,24 @@ namespace Jobsite.Runtime
             sc.referenceResolution = new Vector2(1920, 1080) / GameSettings.TextScale; sc.matchWidthOrHeight = 1;
             flash = new GameObject("Flash", typeof(RectTransform), typeof(Image)).GetComponent<Image>();
             flash.transform.SetParent(go.transform, false); Stretch(flash.rectTransform); flash.raycastTarget = false; flash.color = Color.clear;
-            toast = new GameObject("Toast", typeof(RectTransform), typeof(Text), typeof(Outline)).GetComponent<Text>();
-            toast.transform.SetParent(go.transform, false);
-            var tr = toast.rectTransform; tr.anchorMin = new Vector2(0.3f, 0.8f); tr.anchorMax = new Vector2(0.7f, 0.86f); tr.offsetMin = tr.offsetMax = Vector2.zero;
-            toast.font = Resources.Load<Font>("Fonts/BarlowCondensed-SemiBold") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");
-            toast.fontSize = 34; toast.alignment = TextAnchor.MiddleCenter; toast.color = new Color(1f, .85f, .3f, 0f); toast.raycastTarget = false;
+            rim = UiKit.Rect(go.transform, "Rim", Vector2.zero, Vector2.one).gameObject.AddComponent<Image>(); rim.sprite = UiKit.Rim; rim.raycastTarget = false; rim.color = Color.clear;
+            toastCard = UiKit.Strip(go.transform, "Toast", new Vector2(.5f, .86f), new Vector2(.5f, .5f), Vector2.zero, 14, new RectOffset(22, 28, 11, 13));
+            UiKit.Skin(toastCard.gameObject.AddComponent<Image>(), UiKit.A(UiKit.Surface, .95f), 14f).raycastTarget = false; UiKit.Dress(toastCard, 14f); toastCard.gameObject.AddComponent<CanvasGroup>();
+            var star = UiKit.Rect(toastCard, "Star", Vector2.zero, Vector2.zero).gameObject.AddComponent<Image>(); star.sprite = UiKit.Icon("star"); star.color = UiKit.Accent; star.raycastTarget = false;
+            var sl = star.gameObject.AddComponent<LayoutElement>(); sl.preferredWidth = sl.preferredHeight = 34;
+            toast = UiKit.Label(toastCard, "", 32, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.MiddleLeft, true); toast.horizontalOverflow = HorizontalWrapMode.Overflow;
+            toastCard.gameObject.SetActive(false);
             // Viewfinder: four corner brackets around the aim point.
             finder = new GameObject("Viewfinder", typeof(RectTransform)).GetComponent<RectTransform>();
             finder.SetParent(go.transform, false); finder.anchorMin = finder.anchorMax = new Vector2(0.5f, 0.5f); finder.sizeDelta = new Vector2(260, 190);
             foreach (var (x, y) in new[] { (-1, 1), (1, 1), (-1, -1), (1, -1) })
             {
-                var h = Bar(finder, new Vector2(x * 0.5f, y * 0.5f), new Vector2(-x * 22, -y * 2), new Vector2(44, 4));
-                var v = Bar(finder, new Vector2(x * 0.5f, y * 0.5f), new Vector2(-x * 2, -y * 22), new Vector2(4, 44));
+                var h = Bar(finder, new Vector2(x * 0.5f + 0.5f, y * 0.5f + 0.5f), new Vector2(-x * 22, -y * 2), new Vector2(44, 4));
+                var v = Bar(finder, new Vector2(x * 0.5f + 0.5f, y * 0.5f + 0.5f), new Vector2(-x * 2, -y * 22), new Vector2(4, 44));
                 brackets.Add(h); brackets.Add(v);
             }
             finder.gameObject.SetActive(false);
+            BuildStop(go.transform);
             var tex = new Texture2D(32, 32, TextureFormat.RGBA32, false) { name = "FxSoftDot" };
             for (var yy = 0; yy < 32; yy++) for (var xx = 0; xx < 32; xx++)
             {
@@ -76,16 +81,46 @@ namespace Jobsite.Runtime
         // ---- API ----------------------------------------------------------------------------------------------------
         public static void Viewfinder(bool photographable) => I.finderOn = photographable;
 
-        public static void Toast(string text) { var i = I; i.toast.text = text; i.toastUntil = Time.unscaledTime + 2.2f; LastToast = text; }
+        public static void Toast(string text) { var i = I; i.toast.text = text; i.toastFrom = Time.unscaledTime; i.toastUntil = Time.unscaledTime + 2.6f; LastToast = text; }
 
         public static void Flash(Color c, float seconds) { var i = I; i.flashColor = c; i.flashDur = seconds; i.flashUntil = Time.unscaledTime + seconds; }
 
-        public static void Shake(Transform view, float amplitude, float seconds)
+        // How big a moment is: a tick, a confirmed action, or something that stops the site.
+        public enum Tier { Small, Medium, Large }
+
+        // One call per event, so the whole game stays in proportion: a camera jolt that builds and fades (never a constant
+        // buzz) and a coloured glow at the edge of the view. Nothing here pauses or slows the simulation.
+        public static void Impact(Tier tier, Transform view, Color? glow)
         {
-            if (GameSettings.ReduceMotion || view == null) return;
             var i = I;
-            if (!i.shaking) { i.shakeView = view; i.shakeBase = view.localPosition; }
-            i.shaking = true; i.shakeAmp = amplitude; i.shakeUntil = Time.time + seconds;
+            var amount = tier == Tier.Small ? .12f : tier == Tier.Medium ? .32f : .8f;
+            if (view != null && !GameSettings.ReduceMotion)
+            {
+                if (!i.shaking) { i.shakeView = view; i.shakeBase = view.localPosition; i.shaking = true; }
+                i.trauma = Mathf.Clamp01(i.trauma + amount);
+            }
+            if (glow.HasValue) { i.rimColor = glow.Value; i.rimLevel = tier == Tier.Large ? .85f : tier == Tier.Medium ? .5f : .25f; }
+        }
+
+        public static void Shake(Transform view, float amplitude, float seconds) => Impact(amplitude > .03f ? Tier.Large : Tier.Medium, view, null);
+
+        // The strongest call in the game gets the strongest picture: a band across the view while the whistle blows.
+        public static void StopWork(string what) { var i = I; i.stopFrom = Time.unscaledTime; i.stopSub.text = "Crew stands down · " + what; LastToast = "STOP WORK · crew stands down"; }
+
+        void BuildStop(Transform parent)
+        {
+            stopBand = UiKit.Rect(parent, "StopWork", new Vector2(0, .5f), new Vector2(1, .5f)); stopBand.sizeDelta = new Vector2(0, 250); stopBand.anchoredPosition = new Vector2(0, 90);
+            stopFade = stopBand.gameObject.AddComponent<CanvasGroup>(); stopFade.blocksRaycasts = false;
+            var bg = UiKit.Rect(stopBand, "Band", Vector2.zero, Vector2.one).gameObject.AddComponent<Image>(); bg.color = new Color(.62f, .07f, .05f, .94f); bg.raycastTarget = false;
+            foreach (var y in new[] { 0f, 1f })
+            {
+                var t = UiKit.Rect(stopBand, "Tape", new Vector2(0, y), new Vector2(1, y)); t.sizeDelta = new Vector2(0, 22);
+                var back = t.gameObject.AddComponent<Image>(); back.color = UiKit.OnAccent; back.raycastTarget = false;
+                var img = UiKit.Rect(t, "Stripes", Vector2.zero, Vector2.one).gameObject.AddComponent<Image>(); img.sprite = UiKit.Tape; img.type = Image.Type.Tiled; img.pixelsPerUnitMultiplier = 2.6f; img.color = UiKit.Accent; img.raycastTarget = false;
+            }
+            UiKit.Label(stopBand, "STOP WORK", 150, Color.white, new Vector2(0, .3f), Vector2.one, TextAnchor.MiddleCenter, true);
+            stopSub = UiKit.Label(stopBand, "", 34, new Color(1f, .9f, .86f), new Vector2(0, .1f), new Vector2(1, .36f), TextAnchor.MiddleCenter);
+            stopBand.gameObject.SetActive(false);
         }
 
         // Dust / sparkle burst: a one-shot particle system that cleans itself up.
@@ -135,15 +170,16 @@ namespace Jobsite.Runtime
         System.Collections.IEnumerator CheckRoutine(Vector3 at)
         {
             var go = new GameObject("FxCheck");
-            var tm = go.AddComponent<TextMesh>();
-            tm.text = "✓"; tm.fontSize = 96; tm.characterSize = 0.035f; tm.anchor = TextAnchor.MiddleCenter; tm.color = new Color(.45f, 1f, .5f);
-            var font = Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); tm.font = font; go.GetComponent<MeshRenderer>().sharedMaterial = font.material;
+            var disc = go.AddComponent<SpriteRenderer>(); disc.sprite = UiKit.Dot; disc.color = UiKit.Good;
+            var mark = new GameObject("Mark").AddComponent<SpriteRenderer>(); mark.transform.SetParent(go.transform, false); mark.transform.localPosition = new Vector3(0, 0, -.02f); mark.transform.localScale = Vector3.one * .7f;
+            mark.sprite = UiKit.Icon("check"); mark.color = UiKit.OnAccent; mark.sortingOrder = 1;
             var cam = Camera.main;
-            for (var t = 0f; t < 1.4f; t += Time.deltaTime)
+            for (var t = 0f; t < 1.8f; t += Time.deltaTime)
             {
-                go.transform.position = at + Vector3.up * (0.4f + t * 0.5f);
+                go.transform.position = at + Vector3.up * (0.35f + UiKit.Out(t) * 0.5f);
+                go.transform.localScale = Vector3.one * .8f * Mathf.Max(.01f, UiKit.Back(t / .35f));
                 if (cam != null) go.transform.rotation = Quaternion.LookRotation(go.transform.position - cam.transform.position);
-                var c = tm.color; c.a = Mathf.Clamp01(1.4f - t); tm.color = c;
+                var a = Mathf.Clamp01((1.8f - t) * 2f); disc.color = UiKit.A(UiKit.Good, a); mark.color = UiKit.A(UiKit.OnAccent, a);
                 yield return null;
             }
             Destroy(go);
@@ -155,8 +191,19 @@ namespace Jobsite.Runtime
             if (Time.unscaledTime < flashUntil) { var c = flashColor; c.a *= (flashUntil - Time.unscaledTime) / Mathf.Max(0.01f, flashDur); flash.color = c; }
             else if (flash.color.a > 0f) flash.color = Color.clear;
             // toast
-            var ta = Mathf.Clamp01((toastUntil - Time.unscaledTime) / 0.4f);
-            toast.color = new Color(1f, .85f, .3f, ta);
+            var now = Time.unscaledTime; var ta = Mathf.Clamp01((toastUntil - now) / .3f);
+            toastCard.gameObject.SetActive(ta > 0f);
+            if (ta > 0f)
+            {
+                var inn = UiKit.Back((now - toastFrom) / .28f); toastCard.GetComponent<CanvasGroup>().alpha = Mathf.Min(ta, Mathf.Clamp01((now - toastFrom) / .15f));
+                toastCard.localScale = Vector3.one * (GameSettings.ReduceMotion ? 1f : Mathf.LerpUnclamped(.85f, 1f, inn));
+            }
+            // stop-work band: opens fast, holds, closes
+            var st = now - stopFrom; var showStop = st >= 0f && st < 1.9f;
+            if (stopBand.gameObject.activeSelf != showStop) stopBand.gameObject.SetActive(showStop);
+            if (showStop) { stopFade.alpha = Mathf.Clamp01((1.9f - st) / .35f); stopBand.localScale = new Vector3(1f, GameSettings.ReduceMotion ? 1f : UiKit.Out(st / .16f), 1f); }
+            // edge glow
+            rimLevel = Mathf.MoveTowards(rimLevel, 0f, Time.unscaledDeltaTime * .9f); rim.color = UiKit.A(rimColor, rimLevel); rim.enabled = rimLevel > .005f;
             // viewfinder: brackets close in when a photographable condition is centred
             finderLock = Mathf.MoveTowards(finderLock, finderOn ? 1f : 0f, Time.unscaledDeltaTime * 6f);
             finder.gameObject.SetActive(finderLock > 0.01f);
@@ -164,18 +211,19 @@ namespace Jobsite.Runtime
             {
                 var s = Mathf.Lerp(1.35f, 1f, finderLock);
                 finder.localScale = new Vector3(s, s, 1f);
-                foreach (var b in brackets) { var c = b.color; c.a = 0.85f * finderLock; b.color = c; }
+                foreach (var b in brackets) { var c = b.color; c.a = 0.95f * finderLock; b.color = c; }
             }
             finderOn = false;   // must be re-asserted every frame by the HUD
-            // camera jolt
+            // camera jolt: trauma squared, smooth sines, real time; always ends exactly at rest
             if (shaking && shakeView != null)
             {
-                if (Time.time < shakeUntil && !GameSettings.ReduceMotion)
+                trauma = Mathf.MoveTowards(trauma, 0f, Time.unscaledDeltaTime * 1.5f);
+                if (trauma > 0f && !GameSettings.ReduceMotion)
                 {
-                    var k = (shakeUntil - Time.time);
-                    shakeView.localPosition = shakeBase + new Vector3(Mathf.PerlinNoise(Time.time * 30f, 0f) - 0.5f, Mathf.PerlinNoise(0f, Time.time * 30f) - 0.5f, 0f) * shakeAmp * Mathf.Clamp01(k * 3f);
+                    var k = trauma * trauma * .055f; var t = now * 30f;
+                    shakeView.localPosition = shakeBase + new Vector3(Mathf.Sin(t * 1.7f) * k, Mathf.Sin(t * 2.3f) * k, 0f);
                 }
-                else { shakeView.localPosition = shakeBase; shaking = false; }
+                else { shakeView.localPosition = shakeBase; shaking = false; trauma = 0f; }
             }
         }
     }

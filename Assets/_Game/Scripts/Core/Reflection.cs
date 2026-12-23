@@ -129,6 +129,17 @@ namespace Jobsite.Core
 
     public static class Debrief
     {
+        // One letter for the shift, from the three outcomes the debrief already lists. Stop-work never lowers it (GDD pillar).
+        public static (string grade, string line) ShiftGrade(DaySession s)
+        {
+            float found = s.HazardIdentificationIndex, precise = s.ReportPrecision; var hurt = s.NearMisses + s.Recordables;
+            if (found >= 0.9f && precise >= 0.8f && hurt == 0) return ("A", "You found it, named it and got it fixed before anyone was exposed.");
+            if (found >= 0.7f && hurt == 0) return ("B", "Solid walk. The ones you missed are listed below.");
+            if (hurt > 0 && found >= 0.7f) return ("C", "Good eyes, but a control came too late. See what almost happened.");
+            if (found >= 0.4f) return ("C", "You caught part of it. Walk the whole site early, then go deep.");
+            return ("D", "Most of today's exposures were still live. See what to look for below.");
+        }
+
         public static DebriefGroup Group(HazardSpec s, HazardEvidence ev, HazardState state)
         {
             if (!ev.Detected) return DebriefGroup.Missed;

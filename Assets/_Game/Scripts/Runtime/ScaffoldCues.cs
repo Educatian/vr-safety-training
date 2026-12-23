@@ -31,9 +31,9 @@ namespace Jobsite.Runtime
             return Fading.Adjust(start, todaysAreas.Distinct().Select(a => best.TryGetValue(a, out var v) ? v : (float?)null), out reason);
         }
 
-        static readonly Color MissionColor = new Color(0.25f, 0.85f, 1f, 0.9f);
-        static readonly Color HintColor = new Color(1f, 0.8f, 0.1f, 0.85f);
-        static readonly Color KitColor = new Color(1f, 0.75f, 0.1f, 0.9f);
+        static readonly Color MissionColor = new Color(0.49f, 0.83f, 0.96f, 0.95f);
+        static readonly Color HintColor = new Color(1f, 0.72f, 0.11f, 0.95f);
+        static readonly Color KitColor = new Color(1f, 0.72f, 0.11f, 0.95f);
 
         private ShiftDirector director;
         private Material mat;
@@ -144,7 +144,7 @@ namespace Jobsite.Runtime
             if (showMission)
             {
                 missionCue.position = missionAt.Value + Vector3.up * bob;
-                missionCue.rotation = Quaternion.Euler(0, Time.time * 90f, 0);
+                Face(missionCue);
                 if (missionLabel != null) missionLabel.position = missionAt.Value + Vector3.up * 0.9f;
                 var ground = missionAt.Value; ground.y = GroundY(ground);
                 missionRing.position = ground; missionRing.localScale = Vector3.one * (1f + 0.08f * Mathf.Sin(Time.time * 3f));
@@ -162,8 +162,9 @@ namespace Jobsite.Runtime
 
             foreach (var h in hints.ToList())
                 if (h.t == null || Time.time > h.until) { if (h.t != null) Destroy(h.t.gameObject); hints.Remove(h); }
-                else if (h.t.name == "HintDiamond") h.t.rotation = Quaternion.Euler(0, Time.time * 90f, 0);
+                else if (h.t.name == "HintDiamond") Face(h.t);
 
+            foreach (var r in pins.Values) if (r != null) Face(r.transform);
             if (Time.time >= nextPins) { nextPins = Time.time + 0.5f; Pins(); }
         }
 
@@ -178,13 +179,12 @@ namespace Jobsite.Runtime
                 if (st == HazardState.Latent) continue;
                 if (!pins.TryGetValue(c.Id, out var r))
                 {
-                    var p = GameObject.CreatePrimitive(PrimitiveType.Sphere);
-                    Destroy(p.GetComponent<Collider>());
-                    p.name = "Pin_" + c.Id; p.transform.SetParent(root, false); p.transform.localScale = Vector3.one * 0.35f;
-                    var b = c.PhotoBounds; p.transform.position = new Vector3(b.center.x, b.max.y + 0.5f, b.center.z);
-                    r = p.GetComponent<Renderer>(); r.sharedMaterial = new Material(mat);
+                    var b = c.PhotoBounds;
+                    var p = Marker("Pin_" + c.Id, "warn", Color.white, 0.42f); p.position = new Vector3(b.center.x, b.max.y + 0.5f, b.center.z);
+                    r = p.GetComponent<Renderer>();
                     pins[c.Id] = r;
                 }
+                ((SpriteRenderer)r).sprite = UiKit.Icon(st == HazardState.Controlled ? "check" : "warn");      // shape as well as colour
                 r.sharedMaterial.color = st == HazardState.Controlled ? new Color(0.3f, 0.95f, 0.4f)
                     : st == HazardState.Reported || st == HazardState.Stopped ? new Color(1f, 0.3f, 0.25f)
                     : st == HazardState.Incident ? new Color(0.5f, 0.05f, 0.05f) : new Color(1f, 0.7f, 0.15f);
@@ -196,41 +196,47 @@ namespace Jobsite.Runtime
         static float GroundY(Vector3 p) =>
             Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var hit, 40f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y + 0.04f : p.y - 2f;
 
-        // ---------- procedural cue meshes ----------
+        // ---------- cue shapes ----------
+        static void Face(Transform t)
+        {
+            var cam = Camera.main; if (cam == null) return;
+            t.rotation = cam.transform.rotation;
+            t.localScale = Vector3.one * t.GetComponent<ScaffoldMark>().Size * Mathf.Clamp(Vector3.Distance(cam.transform.position, t.position) / 9f, .8f, 3.2f);   // stays legible across the site
+        }
+
+        // Ground ring: a crisp edge that fades inward, so it reads as light on the ground instead of a painted hoop.
         private Transform Ring(string name, Color color, float radius, float width)
         {
-            const int n = 48;
-            var v = new Vector3[n * 2]; var tri = new int[n * 6];
+            const int n = 72;
+            var v = new Vector3[n * 3]; var col = new Color[n * 3]; var tri = new List<int>();
+            var fade = Mathf.Min(radius * .5f, 1.1f);
             for (var i = 0; i < n; i++)
             {
-                var a = i * Mathf.PI * 2 / n; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a));
-                v[i * 2] = d * (radius - width); v[i * 2 + 1] = d * radius;
-                var j = (i + 1) % n;
-                tri[i * 6] = i * 2; tri[i * 6 + 1] = j * 2; tri[i * 6 + 2] = i * 2 + 1;
-                tri[i * 6 + 3] = i * 2 + 1; tri[i * 6 + 4] = j * 2; tri[i * 6 + 5] = j * 2 + 1;
+                var a = i * Mathf.PI * 2 / n; var d = new Vector3(Mathf.Cos(a), 0, Mathf.Sin(a)); var j = (i + 1) % n;
+                v[i * 3] = d * (radius - fade); v[i * 3 + 1] = d * (radius - width * .4f); v[i * 3 + 2] = d * radius;
+                col[i * 3] = new Color(1, 1, 1, 0); col[i * 3 + 1] = new Color(1, 1, 1, .42f); col[i * 3 + 2] = Color.white;
+                for (var k = 0; k < 2; k++) tri.AddRange(new[] { i * 3 + k, j * 3 + k, i * 3 + k + 1, i * 3 + k + 1, j * 3 + k, j * 3 + k + 1 });
             }
-            return MeshObject(name, v, tri.Concat(tri.Reverse()).ToArray(), color);   // double-sided
-        }
-
-        // Upside-down pyramid ("go here" marker).
-        private Transform Diamond(string name, Color color, float size)
-        {
-            var h = size * 1.4f;
-            var v = new[] { new Vector3(0, -h, 0), new Vector3(-size, 0, -size), new Vector3(size, 0, -size), new Vector3(size, 0, size), new Vector3(-size, 0, size), new Vector3(0, h * 0.35f, 0) };
-            var tri = new[] { 0, 1, 2, 0, 2, 3, 0, 3, 4, 0, 4, 1, 5, 2, 1, 5, 3, 2, 5, 4, 3, 5, 1, 4 };
-            return MeshObject(name, v, tri, color);
-        }
-
-        private Transform MeshObject(string name, Vector3[] v, int[] tri, Color color)
-        {
             var go = new GameObject(name, typeof(MeshFilter), typeof(MeshRenderer));
             go.transform.SetParent(root, false);
-            var mesh = new Mesh { vertices = v, triangles = tri };
-            mesh.RecalculateNormals(); mesh.RecalculateBounds();
+            var mesh = new Mesh { vertices = v, colors = col, triangles = tri.ToArray() };      // Sprites/Default draws both faces
+            mesh.RecalculateBounds();
             go.GetComponent<MeshFilter>().sharedMesh = mesh;
             var r = go.GetComponent<MeshRenderer>();
             r.sharedMaterial = new Material(mat) { color = color };
             r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false;
+            return go.transform;
+        }
+
+        // "Go here" marker: the same pin as the map and the tutorial.
+        private Transform Diamond(string name, Color color, float size) => Marker(name, "pin", color, size * 1.7f);
+
+        private Transform Marker(string name, string icon, Color color, float size)
+        {
+            var go = new GameObject(name); go.transform.SetParent(root, false);
+            var r = go.AddComponent<SpriteRenderer>(); r.sprite = UiKit.Icon(icon); r.sharedMaterial = new Material(mat) { color = color };
+            go.AddComponent<ScaffoldMark>().Size = size / Mathf.Max(.01f, r.sprite.bounds.size.y);
+            go.transform.localScale = Vector3.one * go.GetComponent<ScaffoldMark>().Size;
             return go.transform;
         }
     }

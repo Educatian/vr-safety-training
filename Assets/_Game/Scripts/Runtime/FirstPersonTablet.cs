@@ -38,8 +38,8 @@ namespace Jobsite.Runtime
         [SerializeField] private float handRoom = 0.1f;     // fraction of the view width kept free right of the tablet for the hand
         // Panel size caps (playtest feedback 2026-09-29: "smaller, don't cover so much of the view"): the whole device,
         // bumpers included, stays within these fractions of the view, and sits low (held at chest height).
-        [SerializeField] private float maxHeightFrac = 0.7f;
-        [SerializeField] private float maxWidthFrac = 0.42f;
+        [SerializeField] private float maxHeightFrac = 0.9f;
+        [SerializeField] private float maxWidthFrac = 0.47f;
 
         private Camera cam;
         private ShiftDirector director;
@@ -380,6 +380,8 @@ namespace Jobsite.Runtime
                 if (!r.name.Contains("Glove")) body.Encapsulate(r.bounds);
             bodyWidthUnit = Mathf.Max(screenWidthUnit, Mathf.Abs(Vector3.Dot(body.size, transform.right)));
             bodyHeightUnit = Mathf.Max(screenHeightUnit, Mathf.Abs(Vector3.Dot(body.size, transform.up)));
+            // The modelled display is small inside a wide bezel: let the page cover the glass out to the case, so the text is larger.
+            screenWidthUnit = Mathf.Min(bodyWidthUnit, screenWidthUnit * 1.2f); screenHeightUnit = Mathf.Min(bodyHeightUnit, screenHeightUnit * 1.17f);
             screenOffsetUnit = transform.InverseTransformPoint(b.center) - model.localPosition;
             if (gloveR != null) gloveOffset = model.InverseTransformPoint(gloveR.GetComponent<Renderer>().bounds.center);
         }
@@ -449,11 +451,12 @@ namespace Jobsite.Runtime
             if (screenRect == null || frame == null || canvas == null) return;
             if (!fitSaved) FitPanel();
             fitW = cam.pixelWidth; fitH = cam.pixelHeight;
+            UiKit.Skin(screenRect.GetComponent<Image>(), screenRect.GetComponent<Image>().color, 16f);
             var c = ((RectTransform)canvas.transform).rect;
             frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(0.5f, 0.5f);
             frame.localScale = Vector3.one;
             // Top 2% .. bottom 12% of the view: the radio line (bottom 3-11%) stays readable under the panel.
-            frame.sizeDelta = new Vector2(Mathf.Min(820f, c.width - 80f), c.height * 0.86f);   // narrow column: short lines, more site visible
+            frame.sizeDelta = new Vector2(Mathf.Min(director != null && director.Finished ? 1180f : 900f, c.width - 80f), c.height * 0.86f);   // narrow column: short lines, more site visible
             frame.anchoredPosition = new Vector2(0f, c.height * 0.05f);
             screenRect.anchorMin = Vector2.zero; screenRect.anchorMax = Vector2.one; screenRect.offsetMin = screenRect.offsetMax = Vector2.zero;
             frameBase = frame.anchoredPosition;
@@ -468,7 +471,7 @@ namespace Jobsite.Runtime
             if (screenRect != null && screenRect.TryGetComponent<Image>(out var bg))
             {
                 if (screenAlpha < 0f) screenAlpha = bg.color.a;
-                var col = bg.color; col.a = FullView ? 0.72f : screenAlpha; bg.color = col;
+                var col = bg.color; col.a = FullView ? 0.93f : screenAlpha; bg.color = col;
             }
             if (expandIcon != null) expandIcon.SetActive(!FullView);
             if (collapseIcon != null) collapseIcon.SetActive(FullView);
@@ -483,9 +486,9 @@ namespace Jobsite.Runtime
             go.transform.SetAsLastSibling();
             var r = (RectTransform)go.transform;
             r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.sizeDelta = new Vector2(46, 46); r.anchoredPosition = new Vector2(-8, -8);
-            go.GetComponent<Image>().color = new Color(.14f, .17f, .18f, .92f);
+            UiKit.Skin(go.GetComponent<Image>(), UiKit.Hover, 10f);
             go.GetComponent<Button>().onClick.AddListener(() => { AudioDirector.Play("click"); ToggleFullView(); });
-            var ink = new Color(1f, .78f, .1f);
+            var ink = UiKit.Accent;
             expandIcon = new GameObject("Expand", typeof(RectTransform)); expandIcon.transform.SetParent(go.transform, false);
             Stretch((RectTransform)expandIcon.transform);
             foreach (var (sx, sy) in new[] { (-1, 1), (1, 1), (-1, -1), (1, -1) })
@@ -512,17 +515,17 @@ namespace Jobsite.Runtime
             var r = (RectTransform)go.transform;
             r.anchorMin = new Vector2(1, 0); r.anchorMax = Vector2.one; r.pivot = new Vector2(1, 0.5f);
             r.offsetMin = new Vector2(-14, 10); r.offsetMax = new Vector2(-4, -62);
-            go.GetComponent<Image>().color = new Color(1f, 1f, 1f, 0.07f);
+            UiKit.Skin(go.GetComponent<Image>(), new Color(1f, 1f, 1f, 0.07f), 5f);
             var area = new GameObject("SlidingArea", typeof(RectTransform));
             area.transform.SetParent(go.transform, false);
             Stretch((RectTransform)area.transform);
             var handle = new GameObject("Handle", typeof(RectTransform), typeof(Image));
             handle.transform.SetParent(area.transform, false);
             var hr = (RectTransform)handle.transform; Stretch(hr);
-            var hi = handle.GetComponent<Image>(); hi.color = new Color(.84f, .87f, .86f, .6f);
+            var hi = handle.GetComponent<Image>(); UiKit.Skin(hi, UiKit.A(UiKit.Soft, .6f), 5f);
             var sb = go.GetComponent<Scrollbar>();
             sb.handleRect = hr; sb.targetGraphic = hi; sb.direction = Scrollbar.Direction.BottomToTop;
-            var colors = sb.colors; colors.highlightedColor = new Color(1f, .78f, .1f); colors.pressedColor = new Color(1f, .78f, .1f); sb.colors = colors;
+            var colors = sb.colors; colors.highlightedColor = colors.pressedColor = UiKit.Accent; sb.colors = colors;
             scroll.verticalScrollbar = sb;
             scroll.verticalScrollbarVisibility = ScrollRect.ScrollbarVisibility.AutoHide;
         }
@@ -538,6 +541,7 @@ namespace Jobsite.Runtime
             var img = b.GetComponent<Image>(); img.color = color; img.raycastTarget = false;
         }
 
+        private bool wideApplied;
         private Camera UiCam => canvas != null && canvas.renderMode != RenderMode.ScreenSpaceOverlay ? canvas.worldCamera : null;
 
         private void PanelPixels(out Vector2 p0, out Vector2 p1)
@@ -558,6 +562,7 @@ namespace Jobsite.Runtime
         private void LateUpdate()
         {
             if (model == null || director == null) return;
+            if (director.Finished != wideApplied) { wideApplied = director.Finished; if (wideApplied && !DemoAutoplay.Active) FullView = true; ApplyView(); }
             if (FullView != fullApplied || cam.pixelWidth != fitW || cam.pixelHeight != fitH) ApplyView();
             var open = director.MenuOpen && !PauseMenu.Paused;
             raise = Application.isBatchMode ? (open ? 1f : 0f)          // headless captures: no mid-animation frames

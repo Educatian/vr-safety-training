@@ -35,10 +35,7 @@ namespace Jobsite.Runtime
         static Material Mat(string key, Color c, float metallic = 0f, float smooth = 0.3f)
         {
             if (mats.TryGetValue(key, out var m) && m != null) return m;
-            m = new Material(Shader.Find("Universal Render Pipeline/Lit")) { name = "M_Detail_" + key };
-            m.SetColor("_BaseColor", c);
-            if (m.HasProperty("_Metallic")) m.SetFloat("_Metallic", metallic);
-            if (m.HasProperty("_Smoothness")) m.SetFloat("_Smoothness", smooth);
+            m = SurfaceKit.Make(metallic > .5f ? "steel" : key.Contains("conex") ? "paint" : "machine", c, metallic, smooth);
             return mats[key] = m;
         }
 

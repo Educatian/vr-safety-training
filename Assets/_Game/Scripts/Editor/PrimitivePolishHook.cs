@@ -9,7 +9,11 @@ namespace Jobsite.Editor
         [PostProcessScene(10)]
         public static void OnPostprocessScene()
         {
-            for (var i = 0; i < SceneManager.sceneCount; i++) Jobsite.Runtime.PrimitivePolish.Apply(SceneManager.GetSceneAt(i));
+            for (var i = 0; i < SceneManager.sceneCount; i++)
+            {
+                Jobsite.Runtime.PrimitivePolish.Apply(SceneManager.GetSceneAt(i));
+                Jobsite.Runtime.SurfaceKit.Apply(SceneManager.GetSceneAt(i));   // after the chamfers, which skip textured cubes
+            }
         }
     }
 }

@@ -48,9 +48,9 @@ namespace Jobsite.Runtime
             pad.gameObject.AddComponent<Drag>().OnDragged = d => look += d * 0.12f;
 
             // Move stick: bottom-left.
-            var baseRing = Panel("Stick", new Vector2(0.03f, 0.17f), new Vector2(0.03f, 0.17f), new Color(1, 1, 1, 0.12f));   // above the radio line
+            var baseRing = Panel("Stick", new Vector2(0.03f, 0.17f), new Vector2(0.03f, 0.17f), new Color(1, 1, 1, 0.14f));   // above the radio line
             baseRing.sizeDelta = new Vector2(240, 240); baseRing.pivot = Vector2.zero;
-            knob = Panel("Knob", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), new Color(1f, .78f, .1f, 0.6f));
+            knob = Panel("Knob", new Vector2(0.5f, 0.5f), new Vector2(0.5f, 0.5f), UiKit.A(UiKit.Accent, .75f));
             knob.SetParent(baseRing, false); knob.sizeDelta = new Vector2(96, 96); knob.anchoredPosition = Vector2.zero;
             var stick = baseRing.gameObject.AddComponent<Drag>();
             stick.OnPointer = (pos, down) =>
@@ -81,19 +81,19 @@ namespace Jobsite.Runtime
             var go = new GameObject(name, typeof(RectTransform), typeof(Image));
             go.transform.SetParent(root, false);
             var rt = (RectTransform)go.transform; Stretch(rt, min, max);
-            go.GetComponent<Image>().color = c;
+            var img = go.GetComponent<Image>(); img.color = c; if (c.a > 0f) img.sprite = UiKit.Dot;
             return rt;
         }
 
         private void Button(string label, Vector2 anchor, float size, System.Action onTap, Font font, bool primary = false)
         {
-            var rt = Panel(label, anchor, anchor, primary ? new Color(1f, .78f, .1f, 0.85f) : new Color(0.1f, 0.12f, 0.13f, 0.75f));
+            var rt = Panel(label, anchor, anchor, primary ? UiKit.A(UiKit.Accent, .92f) : UiKit.A(UiKit.Surface, .82f));
             rt.sizeDelta = new Vector2(size, size); rt.pivot = new Vector2(0.5f, 0);
             rt.gameObject.AddComponent<UnityEngine.UI.Button>().onClick.AddListener(() => onTap());
             var t = new GameObject("Text", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             t.transform.SetParent(rt, false); Stretch(t.rectTransform, Vector2.zero, Vector2.one);
-            t.text = label; t.font = font; t.fontSize = primary ? 40 : 28; t.alignment = TextAnchor.MiddleCenter; t.raycastTarget = false;
-            t.color = primary ? new Color(.08f, .08f, .08f) : Color.white;
+            t.text = label; t.font = UiKit.Display; t.fontSize = primary ? 44 : 26; t.alignment = TextAnchor.MiddleCenter; t.raycastTarget = false;
+            t.color = primary ? UiKit.OnAccent : UiKit.Ink;
         }
 
         static void Stretch(RectTransform rt, Vector2 min, Vector2 max) { rt.anchorMin = min; rt.anchorMax = max; rt.offsetMin = rt.offsetMax = Vector2.zero; }

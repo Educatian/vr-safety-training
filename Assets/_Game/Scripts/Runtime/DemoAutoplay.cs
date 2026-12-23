@@ -29,8 +29,25 @@ namespace Jobsite.Runtime
 
         static IEnumerator Wait(float s) { for (var t = 0f; t < s; t += Time.unscaledDeltaTime) yield return null; }
 
+        // Web page hook: the run starts when the visitor presses the button on the cover, not behind it.
+        private bool pressed;
+        public void Go() => pressed = true;
+
+        static IEnumerator Quiz(ShiftDirector d, float read)
+        {
+            while (d.Quiz != null && !d.Quiz.Done) { yield return Wait(read * .6f); d.AnswerQuiz(d.Quiz.Current.Correct); yield return Wait(read); d.NextQuiz(); }
+        }
+
+        static IEnumerator Rule(ShiftDirector d, float read)
+        {
+            if (d.PendingRule == null) yield break;
+            yield return Wait(read);
+            d.AnswerRule(Enumerable.Range(0, d.RuleOptions.Count).First(d.RuleIsCorrect));
+        }
+
         IEnumerator Run()
         {
+            for (var t = 0f; !pressed && t < 90f; t += Time.unscaledDeltaTime) yield return null;
             Mark("Competent Person · construction safety serious game");
             yield return Wait(2.5f);                                    // title menu
             EpisodeDirector.SkipIntro = false;
@@ -53,7 +70,7 @@ namespace Jobsite.Runtime
             Mark("Briefing: hierarchy of controls + toolbox quiz");
             yield return Wait(0.4f);
             d.SubmitHierarchy(HierarchyOrdering.Correct); yield return Wait(0.9f);
-            while (d.Quiz != null && !d.Quiz.Done) { d.AnswerQuiz(d.Quiz.Current.Correct); yield return Wait(0.8f); }
+            yield return Quiz(d, 1f);
             d.Begin(); yield return Wait(0.3f);
 
             // Crane site: the pick, Kiara signalling, mission diamond over the outrigger.
@@ -69,7 +86,7 @@ namespace Jobsite.Runtime
                 foreach (var g in d.Instruments.ToList()) if (g != GearId.FieldNotebook && outrigger.Reading(g) != null) { d.Measure(g); yield return Wait(0.5f); }   // penetrometer + laser readings
                 var s = outrigger.Spec;
                 Mark("Report: energy, risk, OSHA + KSA feedback");
-                d.Report(s.Energy, s.Probability, s.Severity); yield return Wait(2.6f);            // feedback + KSA line
+                d.Report(s.Energy, s.Probability, s.Severity); yield return Rule(d, 1.6f); yield return Wait(2.6f);            // feedback + KSA line
                 d.Control(s.BestFeasibleControl); yield return Wait(0.6f);
                 if (d.PendingInstall == outrigger.Id)
                 {
@@ -88,7 +105,7 @@ namespace Jobsite.Runtime
                 yield return Glide(p, new Vector3(42.2f, 0.05f, 62f), new Vector3(43f, 0.05f, 61f), new Vector3(47f, 2.6f, 57f), new Vector3(47f, 2.4f, 57f), 1f);
                 Mark("Worker under the load: stop work");
                 d.Photograph(under); yield return Wait(0.5f);
-                d.Report(under.Spec.Energy, under.Spec.Probability, under.Spec.Severity); yield return Wait(1.1f);
+                d.Report(under.Spec.Energy, under.Spec.Probability, under.Spec.Severity); yield return Rule(d, 1.2f); yield return Wait(1.1f);
                 d.StopWork(); yield return Wait(1.6f);                                            // Ray pushes back
                 if (d.PendingSpeakUp != null) { d.ChooseSpeakUp(d.SpeakUpOptions.Select((o, k) => (o, k)).First(t => t.o.Style == SpeakUpStyle.Assertive).k); yield return Wait(1.3f); }
                 d.ToggleTablet(); yield return Wait(2.2f);                                        // shrug -> hands on hips
@@ -97,9 +114,10 @@ namespace Jobsite.Runtime
             // Close: debrief + KSA profile.
             Mark("Debrief: competent-person KSA profile");
             d.EndShift();
-            while (d.Quiz != null && !d.Quiz.Done) { d.AnswerQuiz(d.Quiz.Current.Correct); yield return Wait(0.15f); }
+            yield return Quiz(d, 0.5f);
+            yield return Wait(4.5f);                                                              // grade, tiles, KSA profile
             d.ExplainBack(0);
-            yield return Wait(3.2f);
+            yield return Wait(3.5f);
             Debug.Log("[Demo] done");
         }
 

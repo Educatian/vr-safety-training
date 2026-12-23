@@ -66,3 +66,12 @@ Each task ends green: compile, errors-only console, test or screenshot, then com
 - [ ] G7 Rigged crane (outriggers/slew/luff/telescope/hoist/pendulum load) + signal-person radial; excavator/backhoe/telehandler/lift/roller rigs via Tools/blender/rig_vehicle.py.
 - [ ] A1 Tripo Studio batch (27 models, 2026-09-28; web credits 3,200 → 1,715): download GLBs, Blender cleanup and scale, rig where listed.
 
+
+## V3 — Overhaul (branch `revamp/v3-overhaul`, 2026-12-23, owner request)
+- [x] V3.1 Surface kit: PBR detail (albedo tone, roughness, normal) for every primitive prop, one shader (`Jobsite/Surface`), equal for hazards and look-alikes.
+- [x] V3.2 Site light: sky, haze and clay-bounce ambient plus one captured reflection; HDR, soft shadows, 2x MSAA on the web, contact shading on High.
+- [x] V3.3 UI kit: one palette, two typefaces, drawn icons, press/hover/enter motion; title menu, HUD, tablet, pause screen, map, touch controls and web cover rebuilt on it.
+- [x] V3.4 First-minute tutorial: gate card (On it / Skip the gate), practice report, eight do-it steps, remembered in PlayerPrefs.
+- [x] V3.5 Production features rebuilt: Dolores gate card, fixed/open/incidents bar, name-the-rule step, graded debrief.
+- [x] V3.6 Sound: music by mood, new effects, separate music / effects / voice volume, mute.
+- [x] V3.7 Game feel: tiered impact, stop-work banner, control crate, markers.

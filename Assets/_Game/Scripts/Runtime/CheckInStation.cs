@@ -18,6 +18,12 @@ namespace Jobsite.Runtime
         public void Use(ShiftDirector director)
         {
             director.CheckIn(kind);
+            Take();
+        }
+
+        // The item leaves the table (also when the learner skips the gate).
+        public void Take()
+        {
             if (hideWhenTaken != null && kind != Kind.SignIn) hideWhenTaken.SetActive(false);
         }
     }

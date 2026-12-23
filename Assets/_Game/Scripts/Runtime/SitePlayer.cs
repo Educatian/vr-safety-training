@@ -151,8 +151,16 @@ namespace Jobsite.Runtime
             var speed = hurry ? 2.5f : 1.4f;
             controller.Move((transform.forward * axis.y * speed + transform.right * axis.x * speed + Vector3.up * fallSpeed) * Time.deltaTime);
             if (axis.sqrMagnitude > 0.01f && controller.isGrounded && (stepClock += Time.deltaTime * speed) > 1.05f)
-            { stepClock = 0; AudioDirector.Play("step_" + (stepIndex++ % 3), 0.5f); }
+            { stepClock = 0; Footstep(); }
             KeepInZone();
+        }
+
+        // Loose clay outside, the older hard-surface steps on slabs, decks and mats; never the same clip twice running.
+        private void Footstep()
+        {
+            stepIndex += Random.Range(1, 3);
+            var hard = Physics.Raycast(transform.position + Vector3.up * .3f, Vector3.down, out var hit, 1.2f, ~0, QueryTriggerInteraction.Ignore) && !hit.collider.name.ToLowerInvariant().Contains("ground");
+            AudioDirector.Play(hard ? "step_" + stepIndex % 3 : "gravel_" + stepIndex % 4, Random.Range(.36f, .5f));
         }
 
         // Today's controlled work zone (per episode): walking out is stopped with a reason, not an invisible wall.
