@@ -35,6 +35,7 @@ namespace Jobsite.Runtime
             ["plywood"]    = new Spec("Plywood", 1.5f, 1f, .7f, 0f, .26f),
             ["plastic"]    = new Spec("Plastic", .45f, .8f, .6f, 0f, .56f, 0f, .3f),
             ["rubber"]     = new Spec("Plastic", .3f, 1f, 1f, 0f, .32f, 0f, .4f),
+            ["soil"]       = new Spec("Soil", 2.6f, 1.7f, 1.3f, 0f, .1f, 0f, 0f),
             ["cloth"]      = new Spec("Cloth", .25f, .9f, 1f, 0f, .1f, 0f, .1f),
             ["sign"]       = new Spec("Paint", 1.6f, .35f, .2f, 0f, .5f, 0f, .2f),
         };
@@ -72,7 +73,7 @@ namespace Jobsite.Runtime
             if (!scene.IsValid() || !scene.isLoaded) return 0;
             foreach (var root in scene.GetRootGameObjects())
                 foreach (var r in root.GetComponentsInChildren<MeshRenderer>(true))
-                    if (Dress(r)) Dressed++;
+                    if (SoilPile.Shape(r.GetComponent<MeshFilter>()) || Dress(r)) Dressed++;
             return Dressed;
         }
 

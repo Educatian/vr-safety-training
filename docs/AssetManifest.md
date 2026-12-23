@@ -69,3 +69,7 @@ The clamp overshoot above 42 in was caught by the recipe's bounds check and fixe
 - **Music and effects** `Resources/Audio/music_calm|music_tension|music_debrief`, `ui_hover, correct, incorrect, pickup, install, gravel_0..3` (.ogg, about 480 KB together): synthesised by `Tools/audio/music.py` (numpy + ffmpeg). Own work, no third-party samples.
 - **Icons**: drawn at run time from stroke lists in `UiKit.cs`. Own work.
 - **Web cover** `Web/public/cover.jpg`: a copy of the existing Episode 4 key art (`Resources/Episodes/EP4.jpg`).
+- **Treeline** `T_PineImpostor.png`: tone curve lifted (sRGB gamma .55, needles slightly cooler) because block compression crushed the old, very dark needles to black. Same Poly Haven source (CC0).
+- **Extension cords, supply rack, control crate**: built at run time (`CordDress.cs`, `SupplyRack.cs`, `ControlCrate.cs`). Own work. The damaged cord and its look-alike share jacket, path and wear.
+- **Drone maps** `UI/Aerial_*.jpg`: recomposed by `Tools/minimap/compose.py` from the same raw bakes with labels kept apart.
+- **Soil** `Surfaces/T_Surf_Soil.png` (1024): packed by `Tools/surfaces/pack.py` from the in-repo Poly Haven `excavated_soil_wall` (CC0). `SoilPile.cs` shapes the topsoil, gravel and spoil heaps in code, same footprint and height as the spheres they replace.

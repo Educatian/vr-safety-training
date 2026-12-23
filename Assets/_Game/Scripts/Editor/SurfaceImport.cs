@@ -17,7 +17,7 @@ namespace Jobsite.Editor
             ti.wrapMode = TextureWrapMode.Repeat;
             ti.mipmapEnabled = true;
             ti.anisoLevel = 4;
-            var big = assetPath.Contains("Concrete.") || assetPath.Contains("Timber") || assetPath.Contains("Paint") || assetPath.Contains("Rust");
+            var big = assetPath.Contains("Concrete.") || assetPath.Contains("Timber") || assetPath.Contains("Paint") || assetPath.Contains("Rust") || assetPath.Contains("Soil");
             ti.maxTextureSize = big ? 1024 : 512;
             ti.textureCompression = TextureImporterCompression.Compressed;
             ti.crunchedCompression = true;

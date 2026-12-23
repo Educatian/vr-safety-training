@@ -43,7 +43,7 @@ namespace Jobsite.Runtime
                 ("BRIEFING", "Work through the tablet, then begin the shift", null, () => director.Started),
                 ("FIND IT", "Walk to the marker, fill the frame, take the photo", new[] { touch ? "ACT" : "E" }, () => director.Selected != null || AnyFound()),
                 ("REPORT IT", "Tag the energy, rate the risk, submit", null, AnyFound),
-                ("FIX IT", "Pick the control that leans least on people", null, () => director.Conditions.Any(x => director.Session.GetEvidence(x.Id).AppliedControl.HasValue)),
+                ("FIX IT", "Name the rule, then pick the strongest control", null, () => director.Conditions.Any(x => director.Session.GetEvidence(x.Id).AppliedControl.HasValue)),
             };
             teaching = !Done && GameSettings.Tutorial;
         }
@@ -191,8 +191,10 @@ namespace Jobsite.Runtime
         private void Place(int i, bool tablet)
         {
             if (card == null || drill >= 0) return;
+            if (!tablet && i >= 5)   // framing a photo or carrying a kit: the ground in front has to stay in view
+            { card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, 1); card.anchoredPosition = new Vector2(0, -232); return; }
             card.anchorMin = card.anchorMax = tablet ? new Vector2(0, 0) : new Vector2(.5f, 0);
-            card.pivot = tablet ? Vector2.zero : new Vector2(.5f, 0); card.anchoredPosition = tablet ? new Vector2(28, 210) : new Vector2(0, 190);
+            card.pivot = tablet ? Vector2.zero : new Vector2(.5f, 0); card.anchoredPosition = tablet ? new Vector2(28, 250) : new Vector2(0, 190);
         }
 
         // Marks gate furniture and, in Episode 1, the single guided find. Never an unfound hazard on its own.
@@ -201,12 +203,28 @@ namespace Jobsite.Runtime
             Transform at = null; var lift = .55f;
             if (i == 1 || i == 2) at = Station(CheckInStation.Kind.SignIn);
             else if (i == 3) at = FindObjectsByType<CheckInStation>(FindObjectsSortMode.None).Where(s => !director.CheckedIn.Contains(s.Station)).OrderBy(s => (s.transform.position - player.transform.position).sqrMagnitude).FirstOrDefault()?.transform;
+            else if (i == 7) { at = Fixing(out var up); if (at != null && up.HasValue) { Mark(up); return; } }
             else if (i == 5)
             {
                 var c = director.Conditions.FirstOrDefault(x => x.Id == "mon-damaged-cord" && x.IsHazard) ?? director.Conditions.FirstOrDefault(x => x.IsHazard);
                 if (c != null) { director.MarkCued(c.Id); at = c.transform; Coach(c); Mark(c.PhotoBounds.center + Vector3.up * (c.PhotoBounds.extents.y + .6f)); return; }
             }
             Mark(at != null ? Top(at) + Vector3.up * lift : (Vector3?)null);
+        }
+
+        // The last step has stages: name the rule, choose the control, fetch the kit, carry it back. One line and one marker each.
+        private Transform Fixing(out Vector3? mark)
+        {
+            mark = null;
+            if (stepText == null || shown != 7) return null;
+            if (director.PendingRule != null) { stepText.text = "Name the rule it breaks"; return null; }
+            if (director.PendingInstall == null) { stepText.text = "Pick the strongest control that works here"; return null; }
+            if (director.KitOptions != null && director.ChosenKit < 0) { stepText.text = director.MenuOpen ? "Choose which one goes in" : "Open the tablet and choose the kit"; return null; }
+            Transform at;
+            if (!director.Carrying) { stepText.text = "Collect the kit at the supply rack"; at = FindFirstObjectByType<ControlSupply>()?.transform; }
+            else { stepText.text = "Carry it back and set it down at the hazard"; at = director.Conditions.FirstOrDefault(c => c.Id == director.PendingInstall)?.transform; }
+            if (at != null) { var b = at.GetComponent<Collider>().bounds; mark = b.center + Vector3.up * (b.extents.y + .6f); }
+            return at;
         }
 
         // The photo rule (all of it in frame, close enough to read) shown as it happens. Only ever for the one guided find.
@@ -217,7 +235,17 @@ namespace Jobsite.Runtime
             var far = Vector3.Distance(cam.transform.position, c.PhotoBounds.center) > 9f;
             var ahead = cam.WorldToViewportPoint(c.PhotoBounds.center); var facing = ahead.z > 0 && ahead.x > .2f && ahead.x < .8f && ahead.y > .15f && ahead.y < .85f;
             var touch = MobileControls.Active;
-            stepText.text = far ? "Walk to the marker" : !facing ? "Turn until the cord is in the middle" : director.PhotoValid(c) ? (touch ? "All in frame. Tap ACT on the cord" : "All in frame. Aim at the cord, press E") : "Step back until the whole cord fits";
+            stepText.text = far ? "Walk to the marker" : !facing ? "Turn toward the marker" : director.PhotoValid(c) ? (touch ? "All in frame. Aim under the marker, tap ACT" : "All in frame. Aim under the marker, press E") : Whole(cam, c.PhotoBounds) ? "Move closer so it fills more of the frame" : "Step back until all of it fits the view";
+        }
+
+        private static bool Whole(Camera cam, Bounds b)
+        {
+            for (var i = 0; i < 8; i++)
+            {
+                var p = cam.WorldToViewportPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
+                if (p.z <= 0 || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
+            }
+            return true;
         }
 
         private static Transform Station(CheckInStation.Kind k) => FindObjectsByType<CheckInStation>(FindObjectsSortMode.None).FirstOrDefault(s => s.Station == k)?.transform;

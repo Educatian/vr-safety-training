@@ -1232,7 +1232,8 @@ namespace Jobsite.Runtime
 
         // Notices are silent (playtest 2026-10-02: the radio squelch on every line read as crackling noise). Alerts that
         // need attention (weather) still play the short, clean radio blip; crew lines are voiced by CrewVoice.
-        public void Say(string text) { notice = text; CrewVoice.SpeakLine(text, Session?.Affect); }
+        public int NoticeCount { get; private set; }   // the same line said twice is still a new line
+        public void Say(string text) { notice = text; NoticeCount++; CrewVoice.SpeakLine(text, Session?.Affect); }
         private void Ping() { }
 
         // Normal reach is the career photo range; overhead hazards (boom near a line) can be photographed from farther.
@@ -1259,7 +1260,7 @@ namespace Jobsite.Runtime
             var access = hit.collider.GetComponentInParent<AccessPoint>();
             if (access != null) return "E  " + access.Label;
             if (hit.collider.GetComponentInParent<VehicleController>() != null) return "E  Get in";
-            if (hit.collider.GetComponentInParent<ControlSupply>() != null) return pendingInstall != null ? "E  Pick up the kit" : "Supply rack";
+            if (hit.collider.GetComponentInParent<ControlSupply>() != null) return pendingInstall != null && !Carrying ? "E  Pick up the kit" : "Supply rack";
             if (Carrying) return "E  Set the kit down here";
             // Same prompt on every surface in reach: the crosshair must not single out conditions.
             return "E  Photograph";

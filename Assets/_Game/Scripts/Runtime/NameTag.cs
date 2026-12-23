@@ -9,12 +9,13 @@ namespace Jobsite.Runtime
         [SerializeField] private string displayName = "";
         [SerializeField] private string trade = "";
         [SerializeField] private float height = 2.12f;
+        private float near = 2.6f;
         private CanvasGroup group;
         private Transform label;
 
         public string DisplayName => displayName;
         public static bool Hidden;   // cinematics (game opening, episode intros) frame faces without labels
-        public void Configure(string name, string role, float headHeight = 2.12f) { displayName = name; trade = role; height = headHeight; }
+        public void Configure(string name, string role, float headHeight = 2.12f, float fadeNear = 2.6f) { displayName = name; trade = role; height = headHeight; near = fadeNear; }
 
         private void Start()
         {
@@ -36,9 +37,9 @@ namespace Jobsite.Runtime
         {
             var cam = Camera.main;
             if (cam == null || label == null) return;
-            label.rotation = Quaternion.LookRotation(label.position - cam.transform.position);
+            label.rotation = cam.transform.rotation;   // flat to the screen: aiming at the eye skews wide labels overhead
             var d = Vector3.Distance(cam.transform.position, label.position);
-            group.alpha = Hidden ? 0f : Mathf.Clamp01((14f - d) / 4f) * Mathf.Clamp01((d - 2.6f) / 1.2f);   // gone past 14 m, and up close where the talk prompt names them
+            group.alpha = Hidden ? 0f : Mathf.Clamp01((14f - d) / 4f) * Mathf.Clamp01((d - near) / 1.2f);   // gone past 14 m, and up close where the talk prompt names them
         }
     }
 }

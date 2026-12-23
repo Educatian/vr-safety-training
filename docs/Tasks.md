@@ -71,7 +71,8 @@ Each task ends green: compile, errors-only console, test or screenshot, then com
 - [x] V3.1 Surface kit: PBR detail (albedo tone, roughness, normal) for every primitive prop, one shader (`Jobsite/Surface`), equal for hazards and look-alikes.
 - [x] V3.2 Site light: sky, haze and clay-bounce ambient plus one captured reflection; HDR, soft shadows, 2x MSAA on the web, contact shading on High.
 - [x] V3.3 UI kit: one palette, two typefaces, drawn icons, press/hover/enter motion; title menu, HUD, tablet, pause screen, map, touch controls and web cover rebuilt on it.
-- [x] V3.4 First-minute tutorial: gate card (On it / Skip the gate), practice report, eight do-it steps, remembered in PlayerPrefs.
+- [x] V3.4 First-minute tutorial: gate card (On it / Skip the gate), practice report, eight do-it steps with an edge arrow, a marker drawn over obstacles and live photo coaching, through fetching and setting down the first kit; remembered in PlayerPrefs.
 - [x] V3.5 Production features rebuilt: Dolores gate card, fixed/open/incidents bar, name-the-rule step, graded debrief.
 - [x] V3.6 Sound: music by mood, new effects, separate music / effects / voice volume, mute.
 - [x] V3.7 Game feel: tiered impact, stop-work banner, control crate, markers.
+- [x] V3.8 Monday cords lie on the ground with a visible split jacket; the supply rack is a rack; crew tab shows one full story at a time; captions fade once read; soil piles are heaps with a soil surface.

@@ -80,7 +80,7 @@ namespace Jobsite.Runtime
             {
                 missionLabel = new GameObject("MissionLabel").transform;
                 missionLabel.SetParent(root, false);
-                missionLabel.gameObject.AddComponent<NameTag>().Configure("CHECK: " + step.Text, step.Cfr, 0f);
+                missionLabel.gameObject.AddComponent<NameTag>().Configure("CHECK: " + step.Text, step.Cfr, 0f, ZoneRadius);
             }
         }
 
@@ -137,7 +137,7 @@ namespace Jobsite.Runtime
         {
             if (director == null) return;
             var bob = Mathf.Sin(Time.time * 2.4f) * 0.15f;
-            var showMission = missionAt.HasValue && director.Started && !director.Finished;
+            var showMission = missionAt.HasValue && director.Started && !director.Finished && !Onboarding.Busy;   // one marker at a time while the tutorial leads
             missionCue.gameObject.SetActive(showMission);
             missionRing.gameObject.SetActive(showMission && Guidance >= Full);
             if (missionLabel != null) missionLabel.gameObject.SetActive(showMission);
@@ -201,7 +201,7 @@ namespace Jobsite.Runtime
         {
             var cam = Camera.main; if (cam == null) return;
             t.rotation = cam.transform.rotation;
-            t.localScale = Vector3.one * t.GetComponent<ScaffoldMark>().Size * Mathf.Clamp(Vector3.Distance(cam.transform.position, t.position) / 9f, .8f, 3.2f);   // stays legible across the site
+            t.localScale = Vector3.one * t.GetComponent<ScaffoldMark>().Size * Mathf.Clamp(Vector3.Distance(cam.transform.position, t.position) / 9f, .32f, 3.2f);   // stays legible across the site
         }
 
         // Ground ring: a crisp edge that fades inward, so it reads as light on the ground instead of a painted hoop.

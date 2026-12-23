@@ -35,7 +35,7 @@ def noise(rng, r):
 
 pack("Paint", "green_metal_rust", 1.1); pack("Plate", "blue_metal_plate", .9); pack("Rust", "rusty_metal_02", .9)
 pack("Concrete", "brushed_concrete", 1.15); pack("ConcreteWall", "concrete_wall_008", 1.1); pack("Corrugated", "corrugated_iron_03", 1.1)
-pack("Tread", "metal_plate", .8); pack("Timber", "rough_wood", .9); pack("Planks", "wood_planks_grey", .9); pack("Plywood", "plywood", 1.1)
+pack("Tread", "metal_plate", .8); pack("Timber", "rough_wood", .9); pack("Planks", "wood_planks_grey", .9); pack("Plywood", "plywood", 1.1); pack("Soil", "excavated_soil_wall", 1.2)
 
 rng = np.random.default_rng(7)
 # Zinc spangle: nearest-seed cells (on a torus), each with its own tone and gloss.

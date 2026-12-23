@@ -274,7 +274,7 @@ namespace Jobsite.Runtime
                 UiKit.Press(card.gameObject, () => { crewShown = n; ShowTab(Tab.Crew); }, on ? UiKit.Raised : UiKit.A(UiKit.Surface, .96f), UiKit.Hover);
             }
             var who = Cast.All[Mathf.Clamp(crewShown, 0, Cast.All.Count - 1)];
-            var story = Panel(body, "Story", new Vector2(.605f, .005f), Vector2.one, UiKit.A(UiKit.Surface, .97f));
+            var story = UiKit.Box(body, "Story", new Vector2(.605f, .005f), Vector2.one, UiKit.A(UiKit.Surface, .97f), 12f);
             Text(story, who.Name, 40, Color.white, new Vector2(.05f, .83f), new Vector2(.96f, .96f), TextAnchor.MiddleLeft);
             Text(story, $"{who.Age} · {who.Role}", 24, Accent, new Vector2(.05f, .74f), new Vector2(.96f, .83f), TextAnchor.UpperLeft);
             Text(story, who.Backstory, 23, UiKit.Soft, new Vector2(.05f, .33f), new Vector2(.96f, .72f), TextAnchor.UpperLeft);

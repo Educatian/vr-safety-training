@@ -127,22 +127,9 @@ namespace Jobsite.Runtime
             if (director.PendingRule == target.Id) { RuleCard(target); return; }
             // The real title is the diagnosis: it stays hidden until the learner reports the condition.
             Label(director.Session.Revealed(target.Id) ? target.DisplayName : target.NeutralName, 32, UiKit.Ink);
-            // Instruments: a deliberate measurement (shift time) that returns a raw value, never the verdict.
-            foreach (var gear in director.Instruments.ToList())
-            {
-                var item = GearCatalog.Get(gear);
-                if (gear == GearId.FieldNotebook) continue;
-                if (director.Measured(target, gear))
-                    Label(item.Name + ": " + (target.Reading(gear) ?? "no useful reading here."), 19, UiKit.Info);
-                else
-                {
-                    var g = gear;
-                    Button($"Measure by hand · {item.Name} ({ShiftDirector.MeasureSeconds:0} s)", () => director.BeginMeasure(g));
-                }
-            }
-            if (director.HandsOnNotes.TryGetValue(target.Id, out var handNote)) Label(handNote, 19, UiKit.Info);
-            if (HandsOnCatalog.InspectFor(target.Id) != InspectItem.None && !director.Inspected(target))
-                Button($"Pick it up and inspect it ({ShiftDirector.InspectSeconds:0} s)", director.BeginInspect);
+            // Before the call, instruments come first; once it is reported the controls do, and instruments move below them.
+            var calling = state == HazardState.Latent || state == HazardState.Lapsed || !target.IsHazard;
+            if (calling) Measure(target);
             var logged = director.Session.LoggedCompliant(target.Id) && reopened != target.Id;
             if (state == HazardState.Latent && logged)
             {
@@ -169,9 +156,6 @@ namespace Jobsite.Runtime
             {
                 if (state == HazardState.Reported || state == HazardState.Stopped) Label("CHOOSE THE CONTROL", 22, Accent);
                 Pills((state == HazardState.Reported ? "Reported" : "Reported · " + state, state == HazardState.Controlled ? UiKit.GoodFill : state == HazardState.Incident ? UiKit.BadFill : UiKit.AccentFill, state == HazardState.Controlled ? Good : state == HazardState.Incident ? Bad : UiKit.AccentHot));
-                if (!string.IsNullOrEmpty(director.LastFeedback)) Label(director.LastFeedback, 20, Ink);
-                if (!string.IsNullOrEmpty(director.LastKsa)) Label(director.LastKsa, 19, UiKit.Info);
-                Standard(target);
                 if (state == HazardState.Installing && director.PendingInstall == target.Id && director.KitOptions != null)
                 {
                     if (director.ChosenKit < 0)
@@ -181,6 +165,9 @@ namespace Jobsite.Runtime
                     }
                     else Label("Kit: " + director.KitOptions[director.ChosenKit] + " · collect it at the supply rack.", 19, Ink);
                 }
+                if (!string.IsNullOrEmpty(director.LastFeedback)) Label(director.LastFeedback, 20, Ink);
+                if (!string.IsNullOrEmpty(director.LastKsa)) Label(director.LastKsa, 19, UiKit.Info);
+                Standard(target);
                 if (state == HazardState.Reported || state == HazardState.Stopped)
                 {
                     Button("Eliminate · remove it from service", () => director.Control(ControlLevel.Elimination));
@@ -189,8 +176,29 @@ namespace Jobsite.Runtime
                     Button("PPE · individual protection", () => director.Control(ControlLevel.Ppe), Icon("control_Ppe"));
                     Button("Radio · stop work", director.StopWork, Icon("control_StopWork"));
                 }
+                if (!calling) Measure(target);
             }
             Button("Return to site", director.ToggleTablet);
+        }
+
+        private void Measure(SiteCondition target)
+        {
+            // Instruments: a deliberate measurement (shift time) that returns a raw value, never the verdict.
+            foreach (var gear in director.Instruments.ToList())
+            {
+                var item = GearCatalog.Get(gear);
+                if (gear == GearId.FieldNotebook) continue;
+                if (director.Measured(target, gear))
+                    Label(item.Name + ": " + (target.Reading(gear) ?? "no useful reading here."), 19, UiKit.Info);
+                else
+                {
+                    var g = gear;
+                    Button($"Measure by hand · {item.Name} ({ShiftDirector.MeasureSeconds:0} s)", () => director.BeginMeasure(g));
+                }
+            }
+            if (director.HandsOnNotes.TryGetValue(target.Id, out var handNote)) Label(handNote, 19, UiKit.Info);
+            if (HandsOnCatalog.InspectFor(target.Id) != InspectItem.None && !director.Inspected(target))
+                Button($"Pick it up and inspect it ({ShiftDirector.InspectSeconds:0} s)", director.BeginInspect);
         }
 
         // Shift clock and schedule cost of stops (GDD §5.2 Schedule meter; §7 clarity).
@@ -953,7 +961,7 @@ namespace Jobsite.Runtime
         }
 
         // ---------- radio line (bottom left, always on): who is talking, then what they said ----------
-        private string radioShown; private RectTransform radioCard; private Text radioWho, radioBody; private Image radioIcon; private float radioAt; private CanvasGroup radioFade;
+        private string radioShown; private RectTransform radioCard; private Text radioWho, radioBody; private Image radioIcon; private float radioAt; private CanvasGroup radioFade; private int radioCount;
         private void RadioLine(string notice)
         {
             if (radioText == null) return;
@@ -967,6 +975,7 @@ namespace Jobsite.Runtime
                 radioWho = UiKit.Label(radioCard, "", 22, Accent, new Vector2(0, 1), Vector2.one, TextAnchor.UpperLeft, true); radioWho.rectTransform.pivot = new Vector2(0, 1);
                 radioBody = UiKit.Label(radioCard, "", 25, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
             }
+            if (director.NoticeCount != radioCount) { radioCount = director.NoticeCount; radioAt = Time.unscaledTime; }
             // Read once, then out of the way: longer lines stay longer.
             var alpha = Mathf.Clamp01(7f + (radioShown?.Length ?? 0) * .06f - (Time.unscaledTime - radioAt)); if (radioFade == null) radioFade = radioCard.gameObject.AddComponent<CanvasGroup>(); radioFade.alpha = radioShown == notice ? alpha : 1f; radioFade.blocksRaycasts = false;
             if (radioShown == notice) { var fresh = Mathf.Clamp01(1f - (Time.unscaledTime - radioAt) * 1.6f); radioIcon.transform.localScale = Vector3.one * (1f + .18f * fresh * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 14f))); return; }
