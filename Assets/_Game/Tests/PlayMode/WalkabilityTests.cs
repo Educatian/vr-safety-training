@@ -57,13 +57,14 @@ namespace Jobsite.PlayTests
             Assert.That(lost, Is.Empty, $"EP{ep}: a player on foot can't get near these. Biggest solids: {biggest}");
         }
 
-        // Episode 3 is about the deck. It had no way up, and nothing to stop a walk off its edge.
+        // Episode 3 is about the deck. It had no way up, and nothing to stop a walk off its edge. The roof of Episode 4 had its
+        // guard beside the openings instead of around them. (The deck's one open hole is the hazard itself.)
         [UnityTest]
-        public IEnumerator TheDeck_CanBeClimbed_AndHoldsYouOnEveryEdge()
+        public IEnumerator UpHigh_CanBeClimbed_AndHoldsYouOnEveryEdge([Values(3, 4)] int ep)
         {
-            yield return Shift(3);
+            yield return Shift(ep);
             var player = Object.FindFirstObjectByType<SitePlayer>(); var d = Object.FindFirstObjectByType<ShiftDirector>();
-            var up = Object.FindObjectsByType<AccessPoint>(FindObjectsSortMode.None).Single(a => a.name == "StairTower");
+            var up = Object.FindObjectsByType<AccessPoint>(FindObjectsSortMode.None).Single(a => a.name == (ep == 3 ? "StairTower" : "StairTower_Access"));
             up.Use(player); Physics.SyncTransforms();
             var start = player.transform.position; Assert.That(start.y, Is.GreaterThan(4f));
             player.GetComponent<CharacterController>().enabled = false; Physics.SyncTransforms();
@@ -81,8 +82,10 @@ namespace Jobsite.PlayTests
                     if (Physics.Raycast(p + Vector3.up * .3f, Vector3.down, .6f, ~0, QueryTriggerInteraction.Ignore)) queue.Enqueue(n); else off.Add(p);
                 }
             }
-            Assert.That(off.Where(p => p.x < 34 || p.x > 52 || p.z < 26 || p.z > 38), Is.Empty, "walked off the deck");
-            var lost = d.Conditions.Where(c => c.PhotoBounds.min.y > 3f && !seen.Any(s => Vector3.Distance(At(s), c.PhotoBounds.ClosestPoint(At(s))) < Near)).Select(c => c.Id).ToList();
+            var hole = ep == 3 ? d.Conditions.First(c => c.Id == "wed-open-hole").PhotoBounds : new Bounds();
+            var over = off.Where(p => ep != 3 || Mathf.Abs(p.x - hole.center.x) > 1f || Mathf.Abs(p.z - hole.center.z) > 1f).ToList();
+            Assert.That(over, Is.Empty, "walked off at " + string.Join(" ", over.Take(12)));
+            var lost = d.Conditions.Where(c => c.PhotoBounds.min.y > start.y - 1f && !seen.Any(s => Vector3.Distance(At(s), c.PhotoBounds.ClosestPoint(At(s))) < Near)).Select(c => c.Id).ToList();
             Assert.That(lost, Is.Empty);
         }
 

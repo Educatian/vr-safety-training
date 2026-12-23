@@ -81,7 +81,7 @@ namespace Jobsite.Editor
             SliceKit.Blocker(root, new Vector3(x0 + w / 2, Roof + 1f, z0 + inset - 0.1f), new Vector3(w, 2f, 0.2f));
             SliceKit.Blocker(root, new Vector3(x0 + w / 2, Roof + 1f, z0 + d - inset + 0.1f), new Vector3(w, 2f, 0.2f));
             SliceKit.Blocker(root, new Vector3(x0 + w - inset + 0.1f, Roof + 1f, z0 + d / 2), new Vector3(0.2f, 2f, d));
-            SliceKit.Blocker(root, new Vector3(x0 + 7.2f, Roof + 1f, z0 + 8.5f), new Vector3(9.4f, 2f, 5.2f));   // shaft + stair openings
+            SliceKit.Blocker(root, new Vector3(x0 + 10.5f, Roof + 1f, z0 + 8.5f), new Vector3(9.8f, 2f, 5.6f));   // shaft + stair openings
 
             var edge = SliceKit.Condition(root, "thu-roof-edge", "Roofer outside the warning line, no fall protection", true,
                 new Vector3(106f, Roof + 1f, 37.1f), new Vector3(2f, 2f, 1.4f),
