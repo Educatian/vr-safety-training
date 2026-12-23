@@ -25,7 +25,7 @@ namespace Jobsite.Runtime
         public bool HasLooked { get; private set; }       // HUD tutorial: the learner has dragged the view at least once
         private bool dragging;
         public void Configure(Camera camera, ShiftDirector shift) { view = camera; director = shift; }
-        private void Awake() { controller = GetComponent<CharacterController>(); }
+        private void Awake() { controller = GetComponent<CharacterController>(); controller.minMoveDistance = 0f; }   // the default drops steps under 1 mm, which is most of them at very high frame rates
 
         private void Update()
         {
