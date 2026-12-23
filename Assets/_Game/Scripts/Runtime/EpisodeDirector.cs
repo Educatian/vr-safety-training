@@ -174,7 +174,8 @@ namespace Jobsite.Runtime
             var b = UiKit.Card(root, name, min, max, fill, 15f);
             UiKit.IconAt(b, icon, new Vector2(0, .5f), new Vector2(52, 0), 48, ink == UiKit.OnAccent ? ink : Accent);
             var h = UiKit.Label(b, head, 39, ink, new Vector2(0, .42f), Vector2.one, TextAnchor.LowerLeft, true); h.rectTransform.offsetMin = new Vector2(94, 0);
-            var t = UiKit.Label(b, sub, 22, ink == UiKit.OnAccent ? UiKit.OnAccent : UiKit.Soft, Vector2.zero, new Vector2(1, .42f), TextAnchor.UpperLeft); t.rectTransform.offsetMin = new Vector2(94, 0); t.verticalOverflow = VerticalWrapMode.Truncate; t.rectTransform.offsetMax = new Vector2(-14, -3);
+            var t = UiKit.Label(b, sub, 22, ink == UiKit.OnAccent ? UiKit.OnAccent : UiKit.Soft, Vector2.zero, new Vector2(1, .42f), TextAnchor.UpperLeft); t.rectTransform.offsetMin = new Vector2(94, 0); t.rectTransform.offsetMax = new Vector2(-14, -3); Fit(t);
+            h.rectTransform.offsetMax = new Vector2(-14, 0); Fit(h);   // one line each, whatever the window
             UiKit.Press(b.gameObject, go, fill, hover); UiKit.Enter(b.gameObject);
             return b;
         }
@@ -237,9 +238,9 @@ namespace Jobsite.Runtime
                 float x0 = i * 1f / n, x1 = x0 + 1f / n - 0.012f;
                 var card = Panel(body, g.Id.ToString(), new Vector2(x0, 0), new Vector2(x1, 0.9f), UiKit.A(UiKit.Surface, .96f));
                 Art(card, "Gear/" + g.Id, new Vector2(0.1f, 0.58f), new Vector2(0.9f, 0.97f), new Rect(0, 0, 1, 1), true);
-                Text(card, g.Name, 26, Color.white, new Vector2(0.06f, 0.46f), new Vector2(0.94f, 0.57f), TextAnchor.MiddleLeft);
-                Text(card, g.Effect, 21, UiKit.Info, new Vector2(0.06f, 0.28f), new Vector2(0.94f, 0.46f), TextAnchor.UpperLeft);
-                Text(card, g.RealWorld, 18, UiKit.Muted, new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.28f), TextAnchor.UpperLeft);
+                Fit(Text(card, g.Name, 26, Color.white, new Vector2(0.06f, 0.47f), new Vector2(0.94f, 0.57f), TextAnchor.MiddleLeft));
+                Fit(Text(card, g.Effect, 21, UiKit.Info, new Vector2(0.06f, 0.29f), new Vector2(0.94f, 0.45f), TextAnchor.UpperLeft));
+                Fit(Text(card, g.RealWorld, 18, UiKit.Muted, new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.28f), TextAnchor.UpperLeft));
                 var owned = career.Has(g.Id);
                 var locked = career.Level < g.MinLevel;
                 var can = !owned && !locked && career.Points >= g.Cost;

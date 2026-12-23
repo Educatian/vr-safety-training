@@ -457,8 +457,8 @@ namespace Jobsite.Runtime
             frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(0.5f, 0.5f);
             frame.localScale = Vector3.one;
             // Top 2% .. bottom 12% of the view: the radio line (bottom 3-11%) stays readable under the panel.
-            frame.sizeDelta = new Vector2(Mathf.Min(director != null && director.Finished ? 1180f : 900f, c.width - 80f), c.height * 0.86f);   // narrow column: short lines, more site visible
-            frame.anchoredPosition = new Vector2(0f, c.height * 0.05f);
+            frame.sizeDelta = new Vector2(Mathf.Min(director != null && director.Finished ? 1180f : 900f, c.width - 80f), c.height * 0.84f);   // narrow column: short lines, more site visible
+            frame.anchoredPosition = new Vector2(0f, c.height * 0.06f);
             screenRect.anchorMin = Vector2.zero; screenRect.anchorMax = Vector2.one; screenRect.offsetMin = screenRect.offsetMax = Vector2.zero;
             frameBase = frame.anchoredPosition;
         }

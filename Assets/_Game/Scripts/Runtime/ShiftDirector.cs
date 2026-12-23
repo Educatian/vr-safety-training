@@ -759,7 +759,7 @@ namespace Jobsite.Runtime
             if (KitOptions == null || option < 0 || option >= KitOptions.Count || pendingInstall == null) return;
             ChosenKit = option;
             Log("kit_choose", pendingInstall, KitOptions[option]);
-            Say("Kit: " + KitOptions[option] + ". Collect it at the supply rack (E).");
+            Say(KitOptions[option] + ". Collect it at the supply rack (E).");
             MenuOpen = false;
             tablet.Refresh();
         }

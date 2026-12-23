@@ -14,6 +14,7 @@ namespace Jobsite.Runtime
         private ShiftDirector director;
         private SitePlayer player;
         private Image dot;
+        private Minimap map;
         private Text prompt;
 
         private RectTransform now, status, clock, aim, hints;
@@ -202,7 +203,8 @@ namespace Jobsite.Runtime
             if (director == null) return;
             Sweat();
             var text = director.AimPrompt(out var actionable);
-            SiteFx.Viewfinder(actionable && text.Contains("Photograph") && !HandsOn.Active);   // camera brackets lock on
+            if (map == null) map = FindFirstObjectByType<Minimap>();
+            SiteFx.Viewfinder(actionable && text.Contains("Photograph") && !HandsOn.Active && !(map != null && map.Full));   // camera brackets lock on
             var inWorld = !director.MenuOpen && !director.Finished && !PauseMenu.Paused;
             aim.gameObject.SetActive(inWorld && text.Length > 0 && !HandsOn.Active);   // a hands-on task has its own keys
             prompt.text = text.StartsWith("E  ") ? text.Substring(3) : text;

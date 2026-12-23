@@ -105,6 +105,8 @@ namespace Jobsite.Runtime
         public static void Shake(Transform view, float amplitude, float seconds) => Impact(amplitude > .03f ? Tier.Large : Tier.Medium, view, null);
 
         // The strongest call in the game gets the strongest picture: a band across the view while the whistle blows.
+        // Short: Ray's answer card is already up behind it, and a slow fade ran across the words.
+        const float StopFor = 1.05f;
         public static void StopWork(string what) { var i = I; i.stopFrom = Time.unscaledTime; i.stopSub.text = "Crew stands down · " + what; LastToast = "STOP WORK · crew stands down"; }
 
         void BuildStop(Transform parent)
@@ -199,9 +201,9 @@ namespace Jobsite.Runtime
                 toastCard.localScale = Vector3.one * (GameSettings.ReduceMotion ? 1f : Mathf.LerpUnclamped(.85f, 1f, inn));
             }
             // stop-work band: opens fast, holds, closes
-            var st = now - stopFrom; var showStop = st >= 0f && st < 1.9f;
+            var st = now - stopFrom; var showStop = st >= 0f && st < StopFor;
             if (stopBand.gameObject.activeSelf != showStop) stopBand.gameObject.SetActive(showStop);
-            if (showStop) { stopFade.alpha = Mathf.Clamp01((1.9f - st) / .35f); stopBand.localScale = new Vector3(1f, GameSettings.ReduceMotion ? 1f : UiKit.Out(st / .16f), 1f); }
+            if (showStop) { stopFade.alpha = Mathf.Clamp01((StopFor - st) / .2f); stopBand.localScale = new Vector3(1f, GameSettings.ReduceMotion ? 1f : UiKit.Out(st / .16f), 1f); }
             // edge glow
             rimLevel = Mathf.MoveTowards(rimLevel, 0f, Time.unscaledDeltaTime * .9f); rim.color = UiKit.A(rimColor, rimLevel); rim.enabled = rimLevel > .005f;
             // viewfinder: brackets close in when a photographable condition is centred

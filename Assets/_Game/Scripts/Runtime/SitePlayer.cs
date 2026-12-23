@@ -25,7 +25,7 @@ namespace Jobsite.Runtime
         public bool HasLooked { get; private set; }       // HUD tutorial: the learner has dragged the view at least once
         private bool dragging;
         public void Configure(Camera camera, ShiftDirector shift) { view = camera; director = shift; }
-        private void Awake() { controller = GetComponent<CharacterController>(); controller.minMoveDistance = 0f; }   // the default drops steps under 1 mm, which is most of them at very high frame rates
+        private void Awake() { controller = GetComponent<CharacterController>(); controller.minMoveDistance = 0f; if (view != null) view.nearClipPlane = .15f; }   // near plane inside the body radius, or a wall at arm's length is cut open; the default drops steps under 1 mm, which is most of them at very high frame rates
 
         private void Update()
         {
@@ -153,6 +153,7 @@ namespace Jobsite.Runtime
             if (axis.sqrMagnitude > 0.01f && controller.isGrounded && (stepClock += Time.deltaTime * speed) > 1.05f)
             { stepClock = 0; Footstep(); }
             KeepInZone();
+            OutOfTheCut();
         }
 
         // Loose clay outside, the older hard-surface steps on slabs, decks and mats; never the same clip twice running.
@@ -161,6 +162,28 @@ namespace Jobsite.Runtime
             stepIndex += Random.Range(1, 3);
             var hard = Physics.Raycast(transform.position + Vector3.up * .3f, Vector3.down, out var hit, 1.2f, ~0, QueryTriggerInteraction.Ignore) && !hit.collider.name.ToLowerInvariant().Contains("ground");
             AudioDirector.Play(hard ? "step_" + stepIndex % 3 : "gravel_" + stepIndex % 4, Random.Range(.36f, .5f));
+        }
+
+        // The trench is 6 ft deep with sheer walls: a learner who stepped in could never get out again. Nobody goes into an
+        // unprotected cut, so Dolores calls them straight back up to the nearest clear spot on the edge.
+        private float inCut;
+        private void OutOfTheCut()
+        {
+            var p = transform.position;
+            if (p.y > -1f) { inCut = 0f; return; }
+            if ((inCut += Time.deltaTime) < .9f) return;
+            inCut = 0f;
+            for (var step = 0; step < 40; step++)
+                foreach (var side in new[] { -1f, 1f })
+                    foreach (var along in new[] { step * .75f, -step * .75f })
+                    {
+                        var at = new Vector3(p.x + side * 1.9f, .05f, p.z + along);
+                        if (Physics.CheckCapsule(at + Vector3.up * .6f, at + Vector3.up * 1.5f, controller.radius + .05f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        if (!Physics.Raycast(at + Vector3.up * .5f, Vector3.down, out var floor, 1f, ~0, QueryTriggerInteraction.Ignore) || floor.point.y < -.2f) continue;
+                        controller.enabled = false; transform.position = at; controller.enabled = true; fallSpeed = 0f;
+                        director.Say("Dolores: Out of the cut, now! No one goes in without protection and a way out.");
+                        return;
+                    }
         }
 
         // Today's controlled work zone (per episode): walking out is stopped with a reason, not an invisible wall.
