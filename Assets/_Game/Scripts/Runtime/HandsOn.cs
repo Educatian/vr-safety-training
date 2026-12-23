@@ -40,6 +40,7 @@ namespace Jobsite.Runtime
         private Action onHeld;
         private readonly List<GameObject> spawned = new List<GameObject>();
         private Material yellow, orange, dark, wood, white;
+        private readonly List<Renderer> lifted = new List<Renderer>();      // the thing now in the hands is not also on the ground
 
         // ---------- lifecycle ----------
         private void Awake() { Instance = this; }
@@ -59,6 +60,8 @@ namespace Jobsite.Runtime
         {
             foreach (var g in spawned) if (g != null) Destroy(g);
             spawned.Clear(); cones.Clear(); hotspots.Clear();
+            foreach (var r in lifted) if (r != null) r.enabled = true;
+            lifted.Clear();
             if (line != null) line.enabled = false;
             if (panel != null) panel.SetActive(false);
             if (ladderPanel != null) ladderPanel.SetActive(false);
@@ -488,6 +491,8 @@ namespace Jobsite.Runtime
             item = new GameObject("InspectItem").transform; spawned.Add(item.gameObject);
             if (Cam != null) { item.SetParent(Cam.transform, false); item.localPosition = new Vector3(0f, -0.02f, 0.55f); }
             if (what == InspectItem.Sling) BuildSling(defective); else BuildCord(defective);
+            if (what == InspectItem.Sling && t != null)
+                foreach (var r in t.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.GetComponentInParent<CrewGestures>() == null)) { r.enabled = false; lifted.Add(r); }
             item.localRotation = Quaternion.Euler(20f, 160f, 0f);
         }
 

@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace Jobsite.Runtime
 {
-    // Two places where the ground didn't match what the learner saw:
+    // Places where the ground didn't match what the learner saw:
     //  - Building B's roof: the guard meant for the shaft (x 98-100.4) and the stair opening (x 104-107) stood 3 m to the west,
     //    so there was an invisible wall on open slab, the stair opening swallowed people, and the west edge was open.
     //  - A secured hole cover on the pump deck had no collider: standing on a correct control dropped the learner a storey.
@@ -20,6 +20,8 @@ namespace Jobsite.Runtime
             var all = s.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).ToList();
             foreach (var t in all.Where(t => t.name == "PlywoodCover_HOLE" && t.GetComponent<Collider>() == null)) t.gameObject.AddComponent<BoxCollider>();
 
+            foreach (var t in all.Where(t => t.name.StartsWith("Skylight_") && t.GetComponent<MeshRenderer>() != null)) Glaze(t);
+
             var guard = all.Where(t => t.name == "PlayerBlocker").Select(t => t.GetComponent<BoxCollider>())
                 .FirstOrDefault(b => b != null && Mathf.Abs(b.size.x - 9.4f) < .05f && Mathf.Abs(b.size.z - 5.2f) < .05f);
             if (guard == null) return;
@@ -28,6 +30,24 @@ namespace Jobsite.Runtime
             Guard(root, 97.7f, 100.7f, 25.7f, 31.3f);
             Guard(root, 103.7f, 107.3f, 25.7f, 31.3f);
             Block(root, new Vector3(92.1f, Roof + 1f, 29f), new Vector3(.2f, 2f, 18f));
+        }
+
+        // Both skylights were blank white boxes. Each is now a metal curb with a smoky acrylic light in two panes; the one that has
+        // a screen keeps its screen, the open one stays open.
+        private static void Glaze(Transform box)
+        {
+            var c = box.position; var s = box.lossyScale; var top = c.y + s.y / 2;
+            box.GetComponent<MeshRenderer>().sharedMaterial = SurfaceKit.Make("aluminium", new Color(.6f, .62f, .64f));
+            void Part(string name, Vector3 at, Vector3 size, Material m)
+            {
+                var g = GameObject.CreatePrimitive(PrimitiveType.Cube); g.name = name; Object.Destroy(g.GetComponent<Collider>());
+                g.transform.SetParent(box.parent, true); g.transform.position = at; g.transform.localScale = size; g.GetComponent<Renderer>().sharedMaterial = m;
+            }
+            var acrylic = SurfaceKit.Make("plastic", new Color(.16f, .25f, .3f), 0f, .9f); var frame = SurfaceKit.Make("aluminium", new Color(.75f, .77f, .78f));
+            var pane = (s.z - .24f) / 2;
+            foreach (var d in new[] { -1f, 1f }) Part("SkylightPane", new Vector3(c.x, top + .012f, c.z + d * (pane / 2 + .04f)), new Vector3(s.x - .16f, .03f, pane), acrylic);
+            foreach (var d in new[] { -1f, 0f, 1f }) Part("SkylightFrame", new Vector3(c.x, top + .018f, c.z + d * (s.z / 2 - .04f)), new Vector3(s.x, .05f, .08f), frame);
+            foreach (var d in new[] { -1f, 1f }) Part("SkylightFrame", new Vector3(c.x + d * (s.x / 2 - .04f), top + .018f, c.z), new Vector3(.08f, .05f, s.z), frame);
         }
 
         private static void Block(Transform root, Vector3 centre, Vector3 size)

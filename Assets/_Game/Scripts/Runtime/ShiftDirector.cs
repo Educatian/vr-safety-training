@@ -313,7 +313,8 @@ namespace Jobsite.Runtime
         public SpokenResult? LastIncidentReview { get; private set; }
         public void ReviewIncident(string text)
         {
-            if (PendingIncident == null || string.IsNullOrWhiteSpace(text)) return;
+            if (PendingIncident == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write one line first, or pick \"no review\" below it."); return; }
             var c = conditions.FirstOrDefault(x => x != null && x.Id == PendingIncident);
             var r = IncidentReview.Score(text, c != null ? c.DisplayName : "", c != null ? c.Spec.Energy : EnergySource.Gravity);
             LastIncidentReview = r;
@@ -596,7 +597,9 @@ namespace Jobsite.Runtime
                 min = Vector2.Min(min, p); max = Vector2.Max(max, p);
             }
             // Fully in frame and the longer side spans >= 30% of the view (tall, thin hazards included).
-            return min.x >= 0 && min.y >= 0 && max.x <= 1 && max.y <= 1 && Mathf.Max(max.x - min.x, max.y - min.y) >= .3f;
+            // The box is a little bigger than the thing itself, so a sliver of it may leave the frame.
+            const float slack = .06f;
+            return min.x >= -slack && min.y >= -slack && max.x <= 1 + slack && max.y <= 1 + slack && Mathf.Max(max.x - min.x, max.y - min.y) >= .3f;
         }
 
         public void Report(EnergySource energy, int probability, int severity)
@@ -789,7 +792,8 @@ namespace Jobsite.Runtime
         public SpeakUpRubric.Result LastSpeakUpFreeText { get; private set; }
         public async void SpeakUpFreeText(string text)
         {
-            if (PendingSpeakUp == null || string.IsNullOrWhiteSpace(text)) return;
+            if (PendingSpeakUp == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write your answer first, or pick one above."); return; }
             var id = PendingSpeakUp;
             var c = conditions.FirstOrDefault(x => x.Id == id);
             var r = SpeakUpRubric.Classify(text, c != null ? c.DisplayName : "");
@@ -993,7 +997,8 @@ namespace Jobsite.Runtime
         public SpokenResult? OwnWordsTalk { get; private set; }
         public void BriefInOwnWords(string text)
         {
-            if (!Finished || EpisodeComplete || OwnWordsTalk != null || string.IsNullOrWhiteSpace(text)) return;
+            if (!Finished || EpisodeComplete || OwnWordsTalk != null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write a line or two first."); return; }
             var top = Findings.OrderByDescending(c => ToolboxTalk.Risk(c.Spec)).FirstOrDefault();
             var r = BriefingRubric.Score(text, top != null ? top.DisplayName : "", top != null ? top.Spec.Energy : EnergySource.Gravity);
             OwnWordsTalk = r;
@@ -1164,7 +1169,7 @@ namespace Jobsite.Runtime
             Log("weather_decision", ev.Id, "q=" + o.Quality + ":" + option, Ecd("weather_decision"), o.Quality / 2f, ev.Cfr);
             LastKsa = Feedback(Jobsite.Core.Ksa.AIntervene, ev.Cfr, o.Quality == 2 ? "you made the call the conditions demanded." : "conditions changed; the plan has to change with them.");
             CrewGestures.Named("Dolores")?.React(o.Quality == 2 ? CrewGestures.Situation.Acknowledge : CrewGestures.Situation.Puzzled);
-            Say((o.Quality == 2 ? "Good call. " : "") + o.Feedback);
+            Say((o.Quality == 2 && !o.Feedback.StartsWith("Right") ? "Good call. " : "") + o.Feedback);
             AudioDirector.Play(o.Quality == 2 ? "success" : "click");
             PendingWeather = null; MenuOpen = false;
             tablet.Refresh();
