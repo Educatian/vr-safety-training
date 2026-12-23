@@ -60,7 +60,7 @@ namespace Jobsite.Runtime
         public static bool FullView;
         private bool fullApplied;
         private GameObject expandIcon, collapseIcon;
-        private float screenAlpha = -1f;
+
         public static void ToggleFullView() => FullView = !FullView;
         private Vector3 frameScaleOrig;
         private int fitW, fitH;
@@ -381,7 +381,7 @@ namespace Jobsite.Runtime
             bodyWidthUnit = Mathf.Max(screenWidthUnit, Mathf.Abs(Vector3.Dot(body.size, transform.right)));
             bodyHeightUnit = Mathf.Max(screenHeightUnit, Mathf.Abs(Vector3.Dot(body.size, transform.up)));
             // The modelled display is small inside a wide bezel: let the page cover the glass out to the case, so the text is larger.
-            screenWidthUnit = Mathf.Min(bodyWidthUnit, screenWidthUnit * 1.2f); screenHeightUnit = Mathf.Min(bodyHeightUnit, screenHeightUnit * 1.17f);
+            screenWidthUnit = Mathf.Min(bodyWidthUnit, screenWidthUnit * 1.17f); screenHeightUnit = Mathf.Min(bodyHeightUnit, screenHeightUnit * 1.1f);
             screenOffsetUnit = transform.InverseTransformPoint(b.center) - model.localPosition;
             if (gloveR != null) gloveOffset = model.InverseTransformPoint(gloveR.GetComponent<Renderer>().bounds.center);
         }
@@ -470,8 +470,7 @@ namespace Jobsite.Runtime
             // 2026-09-29: "a bit translucent, the full panel feels closed in"). Handheld: the 3D display is behind anyway.
             if (screenRect != null && screenRect.TryGetComponent<Image>(out var bg))
             {
-                if (screenAlpha < 0f) screenAlpha = bg.color.a;
-                var col = bg.color; col.a = FullView ? 0.93f : screenAlpha; bg.color = col;
+                var col = bg.color; col.a = FullView ? 0.93f : 1f; UiKit.Skin(bg, col, FullView ? 16f : 26f);   // handheld: solid glass, or the bumpers show through
             }
             if (expandIcon != null) expandIcon.SetActive(!FullView);
             if (collapseIcon != null) collapseIcon.SetActive(FullView);

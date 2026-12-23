@@ -41,9 +41,9 @@ namespace Jobsite.Runtime
                 ("SIGN IN", "Aim at the board and use it", new[] { touch ? "ACT" : "E" }, () => director.CheckedIn.Contains(CheckInStation.Kind.SignIn)),
                 ("GEAR UP", "Take your hard hat, vest, glasses and gloves", new[] { touch ? "ACT" : "E" }, () => director.CheckInComplete),
                 ("BRIEFING", "Work through the tablet, then begin the shift", null, () => director.Started),
-                ("FIND IT", "Dolores marked one for you. Fill the frame, then photograph it", new[] { touch ? "ACT" : "E" }, () => director.Selected != null || AnyFound()),
+                ("FIND IT", "Walk to the marker, fill the frame, take the photo", new[] { touch ? "ACT" : "E" }, () => director.Selected != null || AnyFound()),
                 ("REPORT IT", "Tag the energy, rate the risk, submit", null, AnyFound),
-                ("FIX IT", "Choose a control. The higher on the list, the less it leans on people", null, () => director.Conditions.Any(x => director.Session.GetEvidence(x.Id).AppliedControl.HasValue)),
+                ("FIX IT", "Pick the control that leans least on people", null, () => director.Conditions.Any(x => director.Session.GetEvidence(x.Id).AppliedControl.HasValue)),
             };
             teaching = !Done && GameSettings.Tutorial;
         }
@@ -90,7 +90,7 @@ namespace Jobsite.Runtime
         {
             Clear();
             card = UiKit.Card(root, "GateCard", new Vector2(.5f, 0), new Vector2(.5f, 0), UiKit.A(UiKit.Surface, .97f), 18f);
-            card.pivot = new Vector2(.5f, 0); card.anchoredPosition = new Vector2(0, 150); card.sizeDelta = new Vector2(1040, 336);
+            card.pivot = new Vector2(.5f, 0); card.anchoredPosition = new Vector2(0, 150); card.sizeDelta = new Vector2(1040, 372);
             var face = Resources.Load<Texture2D>("Cast/dolores");
             if (face != null)
             {
@@ -103,7 +103,7 @@ namespace Jobsite.Runtime
             var hour = "Morning.";
             Txt(teaching ? $"{hour} Today you're my competent person." : $"{hour} Good to have you back.", 42, UiKit.Ink, 278, -110, 52, true);
             Txt(teaching ? "You're the one who can stop a job. Find what could hurt my crew, name the rule it breaks, and get it fixed before anyone pays for it."
-                         : "Same deal: find it, name the rule, get it fixed. Sign in and gear up, or go straight to the briefing.", 26, UiKit.Soft, 278, -222, 108, false);
+                         : "Same deal: find it, name the rule, get it fixed. Sign in and gear up, or go straight to the briefing.", 26, UiKit.Soft, 278, -176, 108, false);
             var on = Btn(teaching ? "Show me how" : "On it", new Vector2(278, 24), 300, true, () => { if (teaching) Drill(0); else { Clear(); shown = 0; Busy = false; } });
             Btn("Skip the gate", new Vector2(592, 24), 300, false, () => { Finish(); director.SkipGate(); });
             GamepadSupport.SelectFirst(on.transform.parent);
@@ -141,7 +141,7 @@ namespace Jobsite.Runtime
             card = UiKit.Card(root, "Practice", new Vector2(.5f, 0), new Vector2(.5f, 0), UiKit.A(UiKit.Surface, .97f), 18f);
             card.pivot = new Vector2(.5f, 0); card.anchoredPosition = new Vector2(0, 150); card.sizeDelta = new Vector2(1040, 330);
             Txt($"PRACTICE, NOT SCORED  ·  {p.head}", 24, UiKit.Accent, 32, -56, 30, true);
-            Txt(p.ask, 32, UiKit.Ink, 32, -128, 80, false);
+            Txt(p.ask, 32, UiKit.Ink, 32, -112, 80, false);
             var say = Txt("", 25, UiKit.Soft, 32, -292, 36, false);
             for (var k = 0; k < 3; k++)
             {
@@ -204,13 +204,47 @@ namespace Jobsite.Runtime
             else if (i == 5)
             {
                 var c = director.Conditions.FirstOrDefault(x => x.Id == "mon-damaged-cord" && x.IsHazard) ?? director.Conditions.FirstOrDefault(x => x.IsHazard);
-                if (c != null) { director.MarkCued(c.Id); at = c.transform; Mark(c.PhotoBounds.center + Vector3.up * (c.PhotoBounds.extents.y + 1.1f)); return; }
+                if (c != null) { director.MarkCued(c.Id); at = c.transform; Coach(c); Mark(c.PhotoBounds.center + Vector3.up * (c.PhotoBounds.extents.y + .6f)); return; }
             }
             Mark(at != null ? Top(at) + Vector3.up * lift : (Vector3?)null);
         }
 
+        // The photo rule (all of it in frame, close enough to read) shown as it happens. Only ever for the one guided find.
+        private void Coach(SiteCondition c)
+        {
+            if (stepText == null || shown != 5) return;
+            var cam = Camera.main; if (cam == null) return;
+            var far = Vector3.Distance(cam.transform.position, c.PhotoBounds.center) > 9f;
+            var ahead = cam.WorldToViewportPoint(c.PhotoBounds.center); var facing = ahead.z > 0 && ahead.x > .2f && ahead.x < .8f && ahead.y > .15f && ahead.y < .85f;
+            var touch = MobileControls.Active;
+            stepText.text = far ? "Walk to the marker" : !facing ? "Turn until the cord is in the middle" : director.PhotoValid(c) ? (touch ? "All in frame. Tap ACT on the cord" : "All in frame. Aim at the cord, press E") : "Step back until the whole cord fits";
+        }
+
         private static Transform Station(CheckInStation.Kind k) => FindObjectsByType<CheckInStation>(FindObjectsSortMode.None).FirstOrDefault(s => s.Station == k)?.transform;
         private static Vector3 Top(Transform t) { var r = t.GetComponentInChildren<Renderer>(); return r != null ? new Vector3(r.bounds.center.x, r.bounds.max.y, r.bounds.center.z) : t.position; }
+
+        // The target is behind or beside the learner: a chevron at the edge of the view says which way to turn.
+        private void Edge(Vector3? at)
+        {
+            var cam = Camera.main; var show = false; var right = true;
+            if (at != null && cam != null && !director.MenuOpen)
+            {
+                var v = cam.WorldToViewportPoint(at.Value);
+                show = v.z < 0 || v.x < .04f || v.x > .96f;
+                right = cam.transform.InverseTransformPoint(at.Value).x > 0;
+            }
+            if (marker == null)
+            {
+                if (!show) return;
+                marker = UiKit.Box(root, "TurnHint", Vector2.zero, Vector2.zero, UiKit.A(UiKit.Surface, .94f), 30f); marker.pivot = new Vector2(.5f, .5f); marker.sizeDelta = new Vector2(84, 84); marker.GetComponent<Image>().raycastTarget = false;
+                var icon = UiKit.Rect(marker, "Chevron", Vector2.zero, Vector2.one).gameObject.AddComponent<Image>(); icon.sprite = UiKit.Icon("chevron"); icon.color = UiKit.Accent; icon.raycastTarget = false; icon.rectTransform.offsetMin = Vector2.one * 16; icon.rectTransform.offsetMax = Vector2.one * -16;
+            }
+            marker.gameObject.SetActive(show);
+            if (!show) return;
+            var nudge = GameSettings.ReduceMotion ? 0f : Mathf.Sin(Time.unscaledTime * 4f) * 8f;
+            marker.anchorMin = marker.anchorMax = new Vector2(right ? 1 : 0, .5f); marker.anchoredPosition = new Vector2(right ? -76 + nudge : 76 - nudge, 0);
+            marker.localScale = new Vector3(right ? 1 : -1, 1, 1);
+        }
 
         private void Mark(Vector3? at)
         {
@@ -221,12 +255,15 @@ namespace Jobsite.Runtime
                 var arrow = new GameObject("Arrow").AddComponent<SpriteRenderer>(); arrow.transform.SetParent(beacon.transform, false);
                 arrow.sprite = UiKit.Icon("pin"); arrow.color = UiKit.Accent; arrow.transform.localScale = Vector3.one * .95f;
                 var halo = new GameObject("Halo").AddComponent<SpriteRenderer>(); halo.transform.SetParent(beacon.transform, false); halo.sprite = UiKit.Shadow; halo.color = new Color(0, 0, 0, .45f); halo.sortingOrder = -1; halo.transform.localScale = Vector3.one * 1.3f;
+                // Drawn over whatever stands in between, so the guide is never lost behind a container.
+                var over = new Material(Shader.Find("UI/Default")) { renderQueue = 4000 }; over.SetInt("unity_GUIZTestMode", (int)UnityEngine.Rendering.CompareFunction.Always);
+                arrow.sharedMaterial = halo.sharedMaterial = over;
             }
-            beacon.SetActive(at != null);
+            beacon.SetActive(at != null); Edge(at);
             if (at == null) return;
             var cam = Camera.main; var bob = GameSettings.ReduceMotion ? 0f : Mathf.Sin(Time.time * 3f) * .07f;
             beacon.transform.position = at.Value + Vector3.up * bob;
-            if (cam != null) { beacon.transform.rotation = Quaternion.LookRotation(beacon.transform.position - cam.transform.position); beacon.transform.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(cam.transform.position, at.Value) * .09f, .45f, 1.6f); }
+            if (cam != null) { beacon.transform.rotation = Quaternion.LookRotation(beacon.transform.position - cam.transform.position); beacon.transform.localScale = Vector3.one * Mathf.Clamp(Vector3.Distance(cam.transform.position, at.Value) * .09f, .26f, 1.6f); }
         }
     }
 }

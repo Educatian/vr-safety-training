@@ -194,7 +194,7 @@ namespace Jobsite.Runtime
         public Color PinColor(string id) => pins.TryGetValue(id, out var r) ? r.sharedMaterial.color : Color.clear;
 
         static float GroundY(Vector3 p) =>
-            Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var hit, 40f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y + 0.04f : p.y - 2f;
+            Physics.Raycast(p + Vector3.up * 0.5f, Vector3.down, out var hit, 40f, ~0, QueryTriggerInteraction.Ignore) ? hit.point.y + 0.07f : p.y - 2f;
 
         // ---------- cue shapes ----------
         static void Face(Transform t)

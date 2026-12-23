@@ -237,7 +237,7 @@ namespace Jobsite.Runtime
                 float x0 = i * 1f / n, x1 = x0 + 1f / n - 0.012f;
                 var card = Panel(body, g.Id.ToString(), new Vector2(x0, 0), new Vector2(x1, 0.9f), UiKit.A(UiKit.Surface, .96f));
                 Art(card, "Gear/" + g.Id, new Vector2(0.1f, 0.58f), new Vector2(0.9f, 0.97f), new Rect(0, 0, 1, 1), true);
-                Text(card, g.Name, 30, Color.white, new Vector2(0.06f, 0.46f), new Vector2(0.94f, 0.57f), TextAnchor.MiddleLeft);
+                Text(card, g.Name, 26, Color.white, new Vector2(0.06f, 0.46f), new Vector2(0.94f, 0.57f), TextAnchor.MiddleLeft);
                 Text(card, g.Effect, 21, UiKit.Info, new Vector2(0.06f, 0.28f), new Vector2(0.94f, 0.46f), TextAnchor.UpperLeft);
                 Text(card, g.RealWorld, 18, UiKit.Muted, new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.28f), TextAnchor.UpperLeft);
                 var owned = career.Has(g.Id);
@@ -258,21 +258,28 @@ namespace Jobsite.Runtime
             return result;
         }
 
+        private int crewShown;
+        // Eight faces to pick from, one story at a time: every bio is readable at full length.
         private void CrewCards()
         {
-            Text(body, Cast.Player, 22, UiKit.Soft, new Vector2(0, 0.88f), new Vector2(1, 1), TextAnchor.MiddleLeft);
             const int cols = 4;
             for (var i = 0; i < Cast.All.Count; i++)
             {
-                var c = Cast.All[i];
-                float x0 = i % cols * 1f / cols, x1 = x0 + 1f / cols - 0.01f, y1 = 0.86f - i / cols * 0.44f, y0 = y1 - 0.42f;
-                var card = Panel(body, c.Id, new Vector2(x0, y0), new Vector2(x1, y1), UiKit.A(UiKit.Surface, .96f));
-                Art(card, "Cast/" + c.Id, new Vector2(0.02f, 0.05f), new Vector2(0.3f, 0.95f), new Rect(0.2f, 0, 0.6f, 1), true);
-                Text(card, c.Name, 26, Color.white, new Vector2(0.33f, 0.8f), new Vector2(0.98f, 0.97f), TextAnchor.MiddleLeft);
-                Text(card, $"{c.Age} · {c.Role}", 18, Accent, new Vector2(0.33f, 0.66f), new Vector2(0.98f, 0.8f), TextAnchor.UpperLeft);
-                Text(card, c.Backstory, 17, UiKit.Soft, new Vector2(0.33f, 0.16f), new Vector2(0.98f, 0.66f), TextAnchor.UpperLeft);
-                Text(card, "Wants " + c.Want, 17, UiKit.Info, new Vector2(0.33f, 0.02f), new Vector2(0.98f, 0.16f), TextAnchor.UpperLeft);
+                var c = Cast.All[i]; var n = i; var on = i == crewShown;
+                float x0 = i % cols * .60f / cols, x1 = x0 + .60f / cols - .009f, y1 = 1f - i / cols * .505f, y0 = y1 - .49f;
+                var card = Panel(body, c.Id, new Vector2(x0, y0), new Vector2(x1, y1), on ? UiKit.Raised : UiKit.A(UiKit.Surface, .96f));
+                Art(card, "Cast/" + c.Id, new Vector2(.05f, .25f), new Vector2(.95f, .95f), new Rect(0, .14f, 1, .72f), on);
+                Text(card, c.Name, 24, on ? Accent : Color.white, new Vector2(.05f, .03f), new Vector2(.98f, .23f), TextAnchor.MiddleLeft);
+                if (on) { var bar = Panel(card, "On", Vector2.zero, new Vector2(1, 0), Accent); bar.sizeDelta = new Vector2(-24, 5); bar.pivot = new Vector2(.5f, 0); bar.anchoredPosition = Vector2.zero; }
+                UiKit.Press(card.gameObject, () => { crewShown = n; ShowTab(Tab.Crew); }, on ? UiKit.Raised : UiKit.A(UiKit.Surface, .96f), UiKit.Hover);
             }
+            var who = Cast.All[Mathf.Clamp(crewShown, 0, Cast.All.Count - 1)];
+            var story = Panel(body, "Story", new Vector2(.605f, .005f), Vector2.one, UiKit.A(UiKit.Surface, .97f));
+            Text(story, who.Name, 40, Color.white, new Vector2(.05f, .83f), new Vector2(.96f, .96f), TextAnchor.MiddleLeft);
+            Text(story, $"{who.Age} · {who.Role}", 24, Accent, new Vector2(.05f, .74f), new Vector2(.96f, .83f), TextAnchor.UpperLeft);
+            Text(story, who.Backstory, 23, UiKit.Soft, new Vector2(.05f, .33f), new Vector2(.96f, .72f), TextAnchor.UpperLeft);
+            Text(story, "Wants " + who.Want, 23, UiKit.Info, new Vector2(.05f, .2f), new Vector2(.96f, .33f), TextAnchor.UpperLeft);
+            Text(story, Cast.Player, 18, UiKit.Muted, new Vector2(.05f, .02f), new Vector2(.96f, .19f), TextAnchor.LowerLeft);
         }
 
         private void Field(Transform parent, string placeholder, string value, System.Action<string> save, Vector2 min, Vector2 max)
@@ -384,7 +391,7 @@ namespace Jobsite.Runtime
                 img.transform.SetParent(titleCard, false); Stretch(img.rectTransform, new Vector2(0, 0.12f), new Vector2(1, 0.88f));
                 img.texture = art; img.uvRect = new Rect(0, 0.06f, 1, 0.88f);
             }
-            Panel(titleCard, "Scrim", Vector2.zero, new Vector2(0.55f, 1), new Color(0, 0, 0, 0.45f));
+            var scrim = UiKit.Rect(titleCard, "Scrim", Vector2.zero, new Vector2(0.8f, 1)).gameObject.AddComponent<Image>(); scrim.sprite = UiKit.FadeLeft; scrim.color = new Color(0, 0, 0, 0.78f); scrim.raycastTarget = false;
             Text(titleCard, $"EPISODE {ep.Number}", 34, Accent, new Vector2(0.06f, 0.56f), new Vector2(0.6f, 0.64f), TextAnchor.LowerLeft);
             Text(titleCard, ep.Title.ToUpperInvariant(), 110, Color.white, new Vector2(0.06f, 0.4f), new Vector2(0.7f, 0.57f), TextAnchor.MiddleLeft);
             Text(titleCard, ep.Topic, 32, UiKit.Soft, new Vector2(0.06f, 0.33f), new Vector2(0.7f, 0.4f), TextAnchor.UpperLeft);
@@ -425,7 +432,8 @@ namespace Jobsite.Runtime
             Rig(false);
             Current = State.Playing;
             var shift = FindFirstObjectByType<ShiftDirector>();
-            if (shift != null) shift.Say($"Episode {Selected.Number} · {Selected.Title}. Sign in at the gate and put on your PPE.");
+            // First time through, Dolores's gate card and the step cards already say this.
+            if (shift != null && (Onboarding.Done || !GameSettings.Tutorial || !Onboarding.Wanted(shift))) shift.Say($"Episode {Selected.Number} · {Selected.Title}. Sign in at the gate and put on your PPE.");
         }
 
         public void Skip() => skip = true;

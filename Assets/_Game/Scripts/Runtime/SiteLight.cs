@@ -12,7 +12,7 @@ namespace Jobsite.Runtime
         static readonly Color StormSky = new Color(.40f, .44f, .50f), StormHaze = new Color(.34f, .36f, .38f), StormGround = new Color(.17f, .15f, .13f);
 
         // Open shade on a clear day is about a third as bright as the sunlit side; the film curve crushes anything less.
-        const float Gain = 2.6f;
+        const float Gain = 2.3f;
 
         static ReflectionProbe probe;
         static float shown = -1f;
@@ -31,7 +31,22 @@ namespace Jobsite.Runtime
             RenderSettings.ambientMode = AmbientMode.Custom;
             RenderSettings.ambientProbe = sh;
             RenderSettings.ambientSkyColor = sky;
+            Trees(storm);
             EnsureProbe();
+        }
+
+        // The pine stand is unlit cards painted for a duller day: lift them to sit with the lit site.
+        static Material pine;
+        static void Trees(float storm)
+        {
+            if (pine == null)
+                foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
+                {
+                    if (r.name != "PineImpostor" || r.sharedMaterial == null) continue;
+                    if (pine == null) pine = new Material(r.sharedMaterial);
+                    r.sharedMaterial = pine;
+                }
+            if (pine != null) pine.SetColor("_BaseColor", new Color(1.9f, 2f, 1.9f) * Mathf.Lerp(1f, .5f, storm));
         }
 
         static void EnsureProbe()

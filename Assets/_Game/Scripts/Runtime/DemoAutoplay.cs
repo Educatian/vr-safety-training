@@ -18,11 +18,13 @@ namespace Jobsite.Runtime
         {
             if (Active || !Application.absoluteURL.Contains("demo=1")) return;
             Active = true;
-            GameSettings.Tutorial = false; GameSettings.Guidance = ScaffoldCues.Full; GameSettings.AiConsent = 0;
+            guidanceBefore = GameSettings.Guidance; GameSettings.Guidance = ScaffoldCues.Full; GameSettings.AiConsent = 0;
             ShiftDirector.SampleHazards = false;    // fixed answer key: the scripted hazards must be the real ones
             var go = new GameObject("DemoAutoplay"); DontDestroyOnLoad(go);
             go.AddComponent<DemoAutoplay>().StartCoroutine(go.GetComponent<DemoAutoplay>().Run());
         }
+
+        static int guidanceBefore;      // the visitor's own setting comes back when the run ends
 
         // Segment markers for the video captions (Web/qa/record_demo.mjs reads them from the console).
         static void Mark(string label) => Debug.Log("[Demo] mark " + label);
@@ -75,7 +77,7 @@ namespace Jobsite.Runtime
 
             // Crane site: the pick, Kiara signalling, mission diamond over the outrigger.
             Mark("Mission: pre-lift crane check");
-            yield return Glide(p, new Vector3(38f, 0.05f, 36f), new Vector3(40f, 0.05f, 38.5f), new Vector3(48f, 4f, 50f), new Vector3(53.2f, 0.6f, 49.6f), 3f);
+            yield return Glide(p, new Vector3(61.5f, 0.05f, 60f), new Vector3(58.5f, 0.05f, 55f), new Vector3(49f, 3.4f, 51f), new Vector3(53.2f, 1f, 49.6f), 3.2f);
 
             var outrigger = d.Conditions.FirstOrDefault(c => c.Id == "thu-outrigger-no-mat");
             if (outrigger != null)
@@ -118,6 +120,7 @@ namespace Jobsite.Runtime
             yield return Wait(4.5f);                                                              // grade, tiles, KSA profile
             d.ExplainBack(0);
             yield return Wait(3.5f);
+            GameSettings.Guidance = guidanceBefore; PlayerPrefs.Save();
             Debug.Log("[Demo] done");
         }
 

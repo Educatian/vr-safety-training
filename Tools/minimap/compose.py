@@ -59,10 +59,19 @@ def compose(day):
     halo_text(d, px(100, line["y"] + 2.2), "OVERHEAD 13 kV · 10 ft MAC", font(20), (255, 140, 120, 240))
     d.line([px(*p) for p in L["walkway"]], fill=(255, 150, 0, 170), width=3)
     f = font(21)
-    for r in L["rects"]:
+    placed = []   # label boxes so far: a label that would cover another slides down (then up) until it is clear
+    for r in sorted(L["rects"], key=lambda r: -r["w"] * r["h"]):
         if r["w"] * r["h"] < 12:
             continue
-        halo_text(d, px(r["x"] + r["w"] / 2, r["y"] + r["h"] / 2), r["label"].upper(), f)
+        text = r["label"].upper()
+        x, y = px(r["x"] + r["w"] / 2, r["y"] + r["h"] / 2)
+        hw = f.getlength(text) / 2 + 5
+        for dy in (0, 24, -24, 48, -48, 72, -72):
+            box = (x - hw, y + dy - 12, x + hw, y + dy + 12)
+            if not any(box[0] < q[2] and box[2] > q[0] and box[1] < q[3] and box[3] > q[1] for q in placed):
+                break
+        placed.append(box)
+        halo_text(d, (x, y + dy), text, f)
     im = Image.alpha_composite(im, ov)
 
     d = ImageDraw.Draw(im)
@@ -74,8 +83,6 @@ def compose(day):
     d.rectangle([bx, by, bx + 10 * S, by + 10], fill=(255, 255, 255, 235))
     d.rectangle([bx + 10 * S, by, bx + 20 * S, by + 10], fill=(20, 20, 20, 235), outline=(255, 255, 255))
     halo_text(d, (bx, by - 18), "0", font(20)); halo_text(d, (bx + 10 * S, by - 18), "10", font(20)); halo_text(d, (bx + 20 * S, by - 18), "20 m", font(20))
-    title = f"LOBLOLLY CREEK LIFT STATION · DRONE SURVEY · {day.upper()}"
-    halo_text(d, (24 + font(22).getlength(title) / 2, im.height - 30), title, font(22), (255, 205, 60, 240))
     im.convert("RGB").save(OUT / f"Aerial_{day}.jpg", quality=84)
 
 

@@ -35,7 +35,7 @@ namespace Jobsite.Core
                 "Textures, sky and trees: Poly Haven (CC0)",
                 "Vehicles and props: Tripo AI",
                 "Tablet and icon art: Higgsfield",
-                "Font: Barlow Condensed (SIL Open Font License 1.1)"),
+                "Fonts: Barlow, Barlow Condensed (SIL OFL 1.1)", "Music and new effects: made for this game"),
         };
 
         public const string Footer = "Training simulation. It does not issue an OSHA 10/30 card or a competent-person designation.";

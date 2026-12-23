@@ -233,6 +233,9 @@ namespace Jobsite.Runtime
             var quiz = director.Quiz;
             if (quiz != null && (!quiz.Done || director.LastQuiz != null)) { QuizCard(quiz, "TOOLBOX TALK", "Finish the briefing"); return; }
             Label($"Briefing done · {quiz?.CorrectCount ?? 0}/{quiz?.Items.Count ?? 0} correct", 26, UiKit.Ink);
+            Label("1   Find what could hurt someone", 23, UiKit.Soft);
+            Label("2   Name the rule it breaks", 23, UiKit.Soft);
+            Label("3   Fix it, highest control first", 23, UiKit.Soft);
             Button("Begin shift", director.Begin, null, true);
         }
 
@@ -950,7 +953,7 @@ namespace Jobsite.Runtime
         }
 
         // ---------- radio line (bottom left, always on): who is talking, then what they said ----------
-        private string radioShown; private RectTransform radioCard; private Text radioWho, radioBody; private Image radioIcon; private float radioAt;
+        private string radioShown; private RectTransform radioCard; private Text radioWho, radioBody; private Image radioIcon; private float radioAt; private CanvasGroup radioFade;
         private void RadioLine(string notice)
         {
             if (radioText == null) return;
@@ -964,6 +967,8 @@ namespace Jobsite.Runtime
                 radioWho = UiKit.Label(radioCard, "", 22, Accent, new Vector2(0, 1), Vector2.one, TextAnchor.UpperLeft, true); radioWho.rectTransform.pivot = new Vector2(0, 1);
                 radioBody = UiKit.Label(radioCard, "", 25, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
             }
+            // Read once, then out of the way: longer lines stay longer.
+            var alpha = Mathf.Clamp01(7f + (radioShown?.Length ?? 0) * .06f - (Time.unscaledTime - radioAt)); if (radioFade == null) radioFade = radioCard.gameObject.AddComponent<CanvasGroup>(); radioFade.alpha = radioShown == notice ? alpha : 1f; radioFade.blocksRaycasts = false;
             if (radioShown == notice) { var fresh = Mathf.Clamp01(1f - (Time.unscaledTime - radioAt) * 1.6f); radioIcon.transform.localScale = Vector3.one * (1f + .18f * fresh * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 14f))); return; }
             radioShown = notice; radioText.text = notice; radioAt = Time.unscaledTime;
             var who = ""; var said = notice ?? "";

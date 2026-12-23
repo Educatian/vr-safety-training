@@ -139,6 +139,14 @@ namespace Jobsite.Editor
                     var ui = path.Contains("/Resources/UI/") || path.Contains("/Resources/Episodes/") || path.Contains("/Resources/Fonts/");
                     var cap = ui ? 2048 : 1024;
                     var dirty = false;
+                    // The sky fills half the view: crunching a high-range panorama at 1024 px drew it in blocks.
+                    if (path.EndsWith(".hdr"))
+                    {
+                        var web = ti.GetPlatformTextureSettings("WebGL");
+                        if (!web.overridden || web.maxTextureSize != 2048 || web.crunchedCompression || web.format != TextureImporterFormat.BC6H)
+                        { web.overridden = true; web.maxTextureSize = 2048; web.crunchedCompression = false; web.format = TextureImporterFormat.BC6H; ti.SetPlatformTextureSettings(web); ti.SaveAndReimport(); changed++; }
+                        continue;
+                    }
                     if (ti.maxTextureSize > cap) { ti.maxTextureSize = cap; dirty = true; }
                     if (!ui && !ti.crunchedCompression && ti.textureCompression != TextureImporterCompression.Uncompressed)
                     { ti.crunchedCompression = true; ti.compressionQuality = 50; dirty = true; }

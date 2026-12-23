@@ -24,7 +24,7 @@ namespace Jobsite.Runtime
         private string pendingInstall;
         private string logPath;
         private GameObject carriedVisual;
-        private string notice = "Check in: sign the gate sheet and put on your PPE.";
+        private string notice = "Check in: Sign the gate sheet and put on your PPE.";
         private readonly HashSet<CheckInStation.Kind> checkedIn = new HashSet<CheckInStation.Kind>();
 
         public DaySession Session { get; private set; }
@@ -374,7 +374,7 @@ namespace Jobsite.Runtime
             Log("checkin", kind.ToString(), "");
             AudioDirector.Play("pickup", .7f);
             if (CheckInComplete) { OpenBriefing(); return; }
-            Say($"Checked in: {string.Join(", ", checkedIn)}. {Enum.GetValues(typeof(CheckInStation.Kind)).Length - checkedIn.Count} to go.");
+            Say($"Checked in: {string.Join(", ", checkedIn.Select(CheckInStation.Words))}. {Enum.GetValues(typeof(CheckInStation.Kind)).Length - checkedIn.Count} to go.");
             tablet.Refresh();
         }
 
@@ -453,7 +453,7 @@ namespace Jobsite.Runtime
                 AudioDirector.Play("shutter"); tablet.Flash();
                 Log("photo", target != null ? target.Id : "none", target != null ? "invalid-frame" : "empty");
                 SpendShiftTime(PhotoSeconds);
-                Say("Nothing reportable fully in frame. Frame the whole condition.");
+                Say("Nothing reportable fully in frame. Step back and get all of it in.");
                 return;
             }
             Photograph(target);
@@ -1252,7 +1252,7 @@ namespace Jobsite.Runtime
             if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit)) return "";
             actionable = true;
             var station = hit.collider.GetComponentInParent<CheckInStation>();
-            if (station != null) return "E  " + (station.name == "SignInBoard" ? "Sign in" : "Take the " + station.name);
+            if (station != null) return "E  " + (station.Station == CheckInStation.Kind.SignIn ? "Sign in" : "Take the " + CheckInStation.Words(station.Station));
             var crew = hit.collider.GetComponentInParent<CrewMember>();
             if (crew != null) return "E  Talk to " + crew.DisplayName;
             if (Current != Phase.Shift) { actionable = false; return ""; }

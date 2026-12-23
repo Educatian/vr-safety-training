@@ -23,7 +23,7 @@ namespace Jobsite.Runtime
             ["machine"]    = new Spec("Paint", 1.8f, .7f, .5f, .1f, .62f, .25f),            // plant and lifts, glossier
             ["steel"]      = new Spec("Plate", 1.1f, 1.1f, .8f, .55f, .55f, .2f),
             ["primed"]     = new Spec("Rust", 1.5f, .9f, .8f, .25f, .38f, .4f),             // shop-primed structural steel
-            ["galvanized"] = new Spec("Galvanized", .7f, 1.1f, .5f, .6f, .58f, 0f, .25f),
+            ["galvanized"] = new Spec("Galvanized", .45f, .5f, .5f, .6f, .58f, 0f, .25f),
             ["aluminium"]  = new Spec("Galvanized", 1.3f, .8f, .6f, .55f, .52f, .1f, .5f),
             ["tread"]      = new Spec("Tread", .6f, .8f, 1f, .5f, .5f),
             ["corrugated"] = new Spec("Corrugated", 1.2f, .9f, 1f, .2f, .42f, .3f, .35f, true),
@@ -82,6 +82,7 @@ namespace Jobsite.Runtime
             var mats = r.sharedMaterials; var changed = false;
             for (var i = 0; i < mats.Length; i++)
             {
+                if (Bleached(mats[i])) { mats[i] = Toned(mats[i]); changed = true; continue; }
                 if (!Flat(mats[i])) continue;
                 var s = spec ?? Pick(r.name, mats[i].name);
                 if (s == null) continue;
@@ -115,17 +116,28 @@ namespace Jobsite.Runtime
         static Material From(Material src, string spec)
         {
             var c = src.HasProperty("_BaseColor") ? src.GetColor("_BaseColor") : src.color;
-            var m = Make(spec, Natural(c));
+            var m = Make(spec, Natural(c, spec == "concrete" || spec == "block" ? .66f : .76f));
             if (src.IsKeywordEnabled("_EMISSION") && src.HasProperty("_EmissionColor") && src.GetColor("_EmissionColor").maxColorComponent > .01f)
             { m = new Material(m); m.SetColor("_EmissionColor", src.GetColor("_EmissionColor")); }
             return m;
         }
 
         // Pure white and near-black read as holes in the picture once lit; pull both into a physically plausible range.
-        static Color Natural(Color c)
+        static Color Natural(Color c, float top)
         {
-            float P(float v) => Mathf.Clamp(v, .045f, .86f);
+            float P(float v) => Mathf.Clamp(v, .045f, top);
             return new Color(P(c.r), P(c.g), P(c.b), 1f);
+        }
+
+        // Photographed deck, slab and siding textures are near white as painted; in full sun they lost all detail.
+        static bool Bleached(Material m) => m != null && m.name.StartsWith("M_HF_") && !m.name.EndsWith("_Toned") && m.HasProperty("_BaseColor") && Mathf.Min(m.GetColor("_BaseColor").r, m.GetColor("_BaseColor").b) > .9f
+            && (m.name.Contains("MetalDeck") || m.name.Contains("ConcreteSlab") || m.name.Contains("TrailerSiding"));
+        static readonly Dictionary<Material, Material> toned = new Dictionary<Material, Material>();
+        static Material Toned(Material m)
+        {
+            if (toned.TryGetValue(m, out var t) && t != null) return t;
+            t = new Material(m) { name = m.name + "_Toned" }; t.SetColor("_BaseColor", m.name.Contains("Trailer") ? new Color(.8f, .79f, .76f) : new Color(.67f, .68f, .69f));
+            return toned[m] = t;
         }
 
         static bool Flat(Material m)

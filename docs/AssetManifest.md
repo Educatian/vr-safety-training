@@ -62,3 +62,10 @@ The clamp overshoot above 42 in was caught by the recipe's bounds check and fixe
 - Poly Haven `pine_tree_01` (CC0) is 17.2M tris / 648 MB FBX — unusable on the web (140 trees ≈ 2.4B tris). Source kept outside the repo at `C:\Users\jewoo\GameDev\_asset_cache\pine_tree_01\`.
 - `Tools/blender/pine_impostor.py` renders it (Cycles, alpha) → `Assets/_Game/Art/Textures/Impostors/T_PineImpostor.png` (3-variant atlas, 1536×1024).
 - Builder scatters crossed-quad impostors (4 tris/tree, no shadows, static-batched).
+
+## 2026-12-23 V3 overhaul
+- **Surface maps** `Assets/_Game/Resources/Surfaces/T_Surf_*.png` (13). Ten are packed by `Tools/surfaces/pack.py` from Poly Haven CC0 textures (https://polyhaven.com/license): green_metal_rust → Paint, blue_metal_plate → Plate, rusty_metal_02 → Rust, brushed_concrete → Concrete, concrete_wall_008 → ConcreteWall, corrugated_iron_03 → Corrugated, metal_plate → Tread, rough_wood → Timber, wood_planks_grey → Planks, plywood → Plywood. Galvanized, Plastic and Cloth are synthesised by the same script (own work). Layout: R tone, G roughness, BA normal.
+- **Fonts** `Barlow-Medium.ttf`, `BarlowCondensed-Bold.ttf`: SIL OFL 1.1, from https://github.com/google/fonts (`ofl/barlow`, `ofl/barlowcondensed`); licence text in `OFL-Barlow.txt`. The web page uses the same two files (`Web/public/fonts`).
+- **Music and effects** `Resources/Audio/music_calm|music_tension|music_debrief`, `ui_hover, correct, incorrect, pickup, install, gravel_0..3` (.ogg, about 480 KB together): synthesised by `Tools/audio/music.py` (numpy + ffmpeg). Own work, no third-party samples.
+- **Icons**: drawn at run time from stroke lists in `UiKit.cs`. Own work.
+- **Web cover** `Web/public/cover.jpg`: a copy of the existing Episode 4 key art (`Resources/Episodes/EP4.jpg`).
