@@ -45,17 +45,20 @@ namespace Jobsite.Editor
             PlayerSettings.productName = "Competent Person";
             PlayerSettings.companyName = "ADIE Lab";
 
-            // Web rendering budget: no MSAA, shorter shadows (TechSpec web budgets).
+            // Web picture (T-V3): HDR so bloom and the tonemapper see real highlights, 2x MSAA for thin rails and rebar,
+            // soft shadows. RenderQuality trims this at runtime for Low and raises it for High.
             var urp = AssetDatabase.LoadAssetAtPath<UniversalRenderPipelineAsset>("Assets/_Game/Settings/URP_PC.asset");
             if (urp != null)
             {
-                urp.msaaSampleCount = 1;
-                urp.supportsHDR = false;                 // WebGL: render straight to the backbuffer, no HDR copy chain
+                urp.msaaSampleCount = 2;
+                urp.supportsHDR = true;
                 urp.supportsCameraOpaqueTexture = false;
                 urp.supportsCameraDepthTexture = false;
                 var data = AssetDatabase.LoadAssetAtPath<UniversalRendererData>("Assets/_Game/Settings/URP_PC_Renderer.asset");
+                if (data != null) EnsureContactShading(data);
                 if (data != null) { data.intermediateTextureMode = IntermediateTextureMode.Auto; EditorUtility.SetDirty(data); }
-                urp.shadowDistance = 40f;
+                urp.shadowDistance = 45f;
+                var so = new SerializedObject(urp); so.FindProperty("m_SoftShadowsSupported").boolValue = true; so.ApplyModifiedPropertiesWithoutUndo();
                 EditorUtility.SetDirty(urp);
                 AssetDatabase.SaveAssets();
             }
@@ -73,6 +76,30 @@ namespace Jobsite.Editor
             foreach (var f in Directory.Exists(Out + "/Build") ? Directory.GetFiles(Out + "/Build") : new string[0])
                 Debug.Log($"[WebBuild] {Path.GetFileName(f)} {new FileInfo(f).Length / 1e6:F1} MB");
             if (report.summary.result != BuildResult.Succeeded) EditorApplication.Exit(1);
+        }
+
+        // Ambient occlusion where boots, mats and timbers meet the ground. The feature type is internal to URP, so it is
+        // created by name; RenderQuality switches it on for High only.
+        static void EnsureContactShading(UniversalRendererData data)
+        {
+            if (data.rendererFeatures.Any(f => f != null && f.name == "SSAO")) return;
+            var type = typeof(UniversalRendererData).Assembly.GetType("UnityEngine.Rendering.Universal.ScreenSpaceAmbientOcclusion");
+            if (type == null) { Debug.LogWarning("[WebBuild] no SSAO feature in this URP version"); return; }
+            var feature = (ScriptableRendererFeature)ScriptableObject.CreateInstance(type); feature.name = "SSAO";
+            AssetDatabase.AddObjectToAsset(feature, data);
+            var fs = new SerializedObject(feature);
+            void Set(string n, System.Action<SerializedProperty> a) { var q = fs.FindProperty("m_Settings." + n); if (q != null) a(q); }
+            Set("Intensity", q => q.floatValue = 1.6f); Set("Radius", q => q.floatValue = .35f); Set("DirectLightingStrength", q => q.floatValue = .25f);
+            Set("Downsample", q => q.boolValue = true); Set("Falloff", q => q.floatValue = 45f);
+            fs.ApplyModifiedPropertiesWithoutUndo();
+            AssetDatabase.TryGetGUIDAndLocalFileIdentifier(feature, out _, out long id);
+            var so = new SerializedObject(data);
+            var list = so.FindProperty("m_RendererFeatures"); var map = so.FindProperty("m_RendererFeatureMap");
+            list.arraySize++; list.GetArrayElementAtIndex(list.arraySize - 1).objectReferenceValue = feature;
+            map.arraySize++; map.GetArrayElementAtIndex(map.arraySize - 1).longValue = id;
+            so.ApplyModifiedPropertiesWithoutUndo();
+            EditorUtility.SetDirty(data); AssetDatabase.SaveAssets();
+            Debug.Log("[WebBuild] contact shading feature added");
         }
 
         // GraphicsSettings' always-included list had been emptied, so players shipped without UI/Default and every
@@ -112,6 +139,14 @@ namespace Jobsite.Editor
                     var ui = path.Contains("/Resources/UI/") || path.Contains("/Resources/Episodes/") || path.Contains("/Resources/Fonts/");
                     var cap = ui ? 2048 : 1024;
                     var dirty = false;
+                    // The sky fills half the view: crunching a high-range panorama at 1024 px drew it in blocks.
+                    if (path.EndsWith(".hdr"))
+                    {
+                        var web = ti.GetPlatformTextureSettings("WebGL");
+                        if (!web.overridden || web.maxTextureSize != 2048 || web.crunchedCompression || web.format != TextureImporterFormat.BC6H)
+                        { web.overridden = true; web.maxTextureSize = 2048; web.crunchedCompression = false; web.format = TextureImporterFormat.BC6H; ti.SetPlatformTextureSettings(web); ti.SaveAndReimport(); changed++; }
+                        continue;
+                    }
                     if (ti.maxTextureSize > cap) { ti.maxTextureSize = cap; dirty = true; }
                     if (!ui && !ti.crunchedCompression && ti.textureCompression != TextureImporterCompression.Uncompressed)
                     { ti.crunchedCompression = true; ti.compressionQuality = 50; dirty = true; }

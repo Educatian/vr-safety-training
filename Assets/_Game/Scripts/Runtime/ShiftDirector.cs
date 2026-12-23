@@ -24,7 +24,7 @@ namespace Jobsite.Runtime
         private string pendingInstall;
         private string logPath;
         private GameObject carriedVisual;
-        private string notice = "Check in: sign the gate sheet and put on your PPE.";
+        private string notice = "Check in: Sign the gate sheet and put on your PPE.";
         private readonly HashSet<CheckInStation.Kind> checkedIn = new HashSet<CheckInStation.Kind>();
 
         public DaySession Session { get; private set; }
@@ -40,6 +40,14 @@ namespace Jobsite.Runtime
         public IReadOnlyCollection<CheckInStation.Kind> CheckedIn => checkedIn;
         public bool CheckInComplete => Enum.GetValues(typeof(CheckInStation.Kind)).Cast<CheckInStation.Kind>().All(checkedIn.Contains);
         public QuizSession Quiz { get; private set; }
+        // The question just answered, shown with its reason until the learner moves on. Never blocks the flow.
+        public sealed class QuizFeedback { public QuizItem Item; public bool Correct; }
+        public QuizFeedback LastQuiz { get; private set; }
+        public void NextQuiz() { LastQuiz = null; tablet.Refresh(); }
+        // Name the rule: after a correct report, which requirement does the condition break? The control step stays open.
+        public string PendingRule { get; private set; }
+        public IReadOnlyList<string> RuleOptions { get; private set; }
+        private int ruleCorrect;
         public int HierarchyScore { get; private set; } = -1;
         public CrewMember TalkingTo { get; private set; }
         public bool EpisodeComplete { get; private set; }
@@ -114,6 +122,7 @@ namespace Jobsite.Runtime
             if (GetComponent<ScaffoldCues>() == null) gameObject.AddComponent<ScaffoldCues>();
             if (GetComponent<HandsOn>() == null) gameObject.AddComponent<HandsOn>();
             if (FindFirstObjectByType<SitePolish>() == null) gameObject.AddComponent<SitePolish>();
+            SiteLight.Apply(0f);
             TrenchLighting.Apply();   // below-grade crew: ambient + sky bounce instead of black faces
             // A good toolbox talk last shift banks a hint token for this one (GDD §14: earn by explain-back).
             var banked = ArcadeMode.Active ? 0 : PlayerPrefs.GetInt(BankedHintsKey, 0);
@@ -288,9 +297,9 @@ namespace Jobsite.Runtime
                 if (TalkingTo != null) EndTalk();
                 if (Current == Phase.Shift) { MenuOpen = true; tablet.Refresh(); }
                 Say((ev.Kind == DayEventKind.Recordable ? "Injury on site: " : "Near miss: ") + (at != null ? at.DisplayName : "the crew") + ". All stop. Secure the area.");
-                AudioDirector.Play("alarm");
+                AudioDirector.Play("alarm"); MusicDirector.Incident();
                 SiteFx.Flash(new Color(0.8f, 0.05f, 0.02f, 0.45f), 0.6f);
-                if (player != null) SiteFx.Shake(player.View.transform, 0.05f, 0.45f);
+                SiteFx.Impact(SiteFx.Tier.Large, player != null ? player.View.transform : null, null);
                 if (at != null) SiteFx.Burst(Ground(at) + Vector3.up * 0.2f, new Color(.55f, .45f, .35f, .8f), 26, 1.8f, 0.35f);
                 if (at != null) CrewGestures.ReactNear(at.transform.position, 14f, CrewGestures.Situation.NearMiss, at.PhotoBounds.center);
                 Log(ev.Kind.ToString(), ev.HazardId, "", Ecd("incident"), 0f);
@@ -336,18 +345,36 @@ namespace Jobsite.Runtime
         // Scaffolds that point at a hazard (tutorial beacon, mission zone) flag its find as cued.
         public void MarkCued(string id) => Session?.MarkCued(id);
 
+        // ---------- site status (HUD bar): only what the learner has reported, never what is still out there ----------
+        public int FixedCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetState(c.Id) == HazardState.Controlled);
+        public int OpenCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetEvidence(c.Id).Detected && Session.GetState(c.Id) != HazardState.Controlled);
+
         // ---------- check-in and briefing ----------
+        // Returning players can go straight to the briefing. Logged as skipped, so it never counts as gate evidence.
+        public void SkipGate()
+        {
+            if (Current != Phase.CheckIn) return;
+            foreach (CheckInStation.Kind k in Enum.GetValues(typeof(CheckInStation.Kind))) checkedIn.Add(k);
+            foreach (var st in FindObjectsByType<CheckInStation>(FindObjectsSortMode.None)) st.Take();
+            Log("checkin", "gate", "skipped");
+            OpenBriefing();
+        }
+
+        private void OpenBriefing()
+        {
+            Current = Phase.Briefing; MenuOpen = true;
+            Quiz = new QuizSession(Episode.ToolboxQuiz(), Seed);
+            Say("Dolores: You're in. Put the controls in order, then three quick questions.");
+            tablet.Refresh();
+        }
+
         public void CheckIn(CheckInStation.Kind kind)
         {
             if (Current != Phase.CheckIn || !checkedIn.Add(kind)) return;
             Log("checkin", kind.ToString(), "");
-            if (CheckInComplete)
-            {
-                Current = Phase.Briefing; MenuOpen = true;
-                Quiz = new QuizSession(Episode.ToolboxQuiz(), Seed);
-                Say("Checked in. Dolores: order the controls, then three quick questions.");
-            }
-            else Say($"Checked in: {string.Join(", ", checkedIn)}. {Enum.GetValues(typeof(CheckInStation.Kind)).Length - checkedIn.Count} to go.");
+            AudioDirector.Play("pickup", .7f);
+            if (CheckInComplete) { OpenBriefing(); return; }
+            Say($"Checked in: {string.Join(", ", checkedIn.Select(CheckInStation.Words))}. {Enum.GetValues(typeof(CheckInStation.Kind)).Length - checkedIn.Count} to go.");
             tablet.Refresh();
         }
 
@@ -367,6 +394,8 @@ namespace Jobsite.Runtime
             var item = Quiz.Current;
             var ok = Quiz.Answer(option);
             if (ok) Xp += 25;
+            LastQuiz = new QuizFeedback { Item = item, Correct = ok };
+            AudioDirector.Play(ok ? "correct" : "incorrect", .8f);
             Log("quiz", item.Id, (ok ? "correct:" : "wrong:") + option, Ecd("quiz"), ok ? 1f : 0f, string.IsNullOrEmpty(item.Cfr) ? "1926.21(b)(2)" : item.Cfr);
             Say((ok ? "Correct. " : "Not quite. ") + item.Explanation + (string.IsNullOrEmpty(item.Cfr) ? "" : " (" + item.Cfr + ")"));
             tablet.Refresh();
@@ -374,7 +403,7 @@ namespace Jobsite.Runtime
 
         public void Begin()
         {
-            Current = Phase.Shift; MenuOpen = false;
+            Current = Phase.Shift; MenuOpen = false; LastQuiz = null;
             Say("Walk the site with WASD, drag the mouse to look. Photograph conditions with E.");
             tablet.Refresh(); Log("shift_begin", "day", "");
             GetComponent<ScaffoldCues>()?.Refresh();
@@ -424,7 +453,7 @@ namespace Jobsite.Runtime
                 AudioDirector.Play("shutter"); tablet.Flash();
                 Log("photo", target != null ? target.Id : "none", target != null ? "invalid-frame" : "empty");
                 SpendShiftTime(PhotoSeconds);
-                Say("Nothing reportable fully in frame. Frame the whole condition.");
+                Say("Nothing reportable fully in frame. Step back and get all of it in.");
                 return;
             }
             Photograph(target);
@@ -500,14 +529,9 @@ namespace Jobsite.Runtime
             if (Carrying) return;
             if (KitOptions != null && ChosenKit < 0) { Say("Choose which control goes in on the tablet first."); return; }
             // Carried kit rides in front of the camera until it is set down at the hazard.
-            carriedVisual = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Destroy(carriedVisual.GetComponent<Collider>());
-            carriedVisual.name = "CarriedControlKit";
-            carriedVisual.transform.SetParent(player.View.transform, false);
+            carriedVisual = ControlCrate.Build(player.View.transform);
             carriedVisual.transform.localPosition = new Vector3(0.35f, -0.35f, 0.8f);
-            carriedVisual.transform.localScale = new Vector3(0.45f, 0.25f, 0.35f);
-            var r = carriedVisual.GetComponent<Renderer>();
-            r.material.color = new Color(0.95f, 0.75f, 0.1f);
+            AudioDirector.Play("pickup");
             Say("Kit in hand. Carry it to the hazard and set it down (E) where it belongs.");
             Log("kit_collect", pendingInstall, "");
         }
@@ -555,6 +579,7 @@ namespace Jobsite.Runtime
             AudioDirector.Play("success");
             Log("install_success", goal.Id, how == "Engineering" ? "Engineering" : "Engineering hands-on:" + how, Ecd("install_success"), 1f);
             SiteFx.Burst(Ground(goal) + Vector3.up * 0.1f, new Color(.62f, .5f, .38f, .85f), 22, 1.3f, 0.3f);
+            AudioDirector.Play("install"); SiteFx.Impact(SiteFx.Tier.Medium, player != null ? player.View.transform : null, UiKit.Good);
             SiteFx.Check(goal.PhotoBounds.center + Vector3.up * goal.PhotoBounds.extents.y);
             CrewGestures.ReactNear(goal.transform.position, 12f, CrewGestures.Situation.ControlInstalled, goal.PhotoBounds.center);
         }
@@ -592,8 +617,11 @@ namespace Jobsite.Runtime
                     ? $"Risk P{probability} x S{severity}: close to the site assessment (P{spec.Probability} x S{spec.Severity})."
                     : $"Risk P{probability} x S{severity}; site assessment is P{spec.Probability} x S{spec.Severity}. " +
                       (severity < spec.Severity ? "Think about the worst credible outcome." : "Weigh how likely it is today."));
+            PendingRule = null;
             if (outcome == ReportOutcome.Reported)
             {
+                if (!ArcadeMode.Active) AskRule(selected);     // rounds are timed: no extra card
+                SiteFx.Impact(SiteFx.Tier.Medium, player != null ? player.View.transform : null, UiKit.Good);
                 AudioDirector.Play("success");
                 var ev = Session.GetEvidence(selected.Id);
                 var detect = KsaLedger.DetectScore(ev.DetectedAtSeconds, ShiftLength, ev.Hinted || ev.Cued);
@@ -602,7 +630,7 @@ namespace Jobsite.Runtime
                 Log("ksa", selected.Id, $"P{probability}xS{severity}", Ecd("risk"), KsaLedger.RiskScore(ev.RiskDeviation));
                 Log("ksa", selected.Id, "t=" + ev.DetectedAtSeconds.ToString("F0"), Ecd("detect_time"), detect);
                 LastKsa = "K  " + (string.IsNullOrEmpty(selected.Cfr) ? spec.Energy + " energy" : selected.Cfr + ": " + selected.Threshold) + "\n" +
-                          "S  recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "✓" : "✗") +
+                          "S  recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "correct" : "off") +
                           " · risk " + (ev.RiskDeviation == 0 ? "on the key" : "±" + ev.RiskDeviation) + "\n" +
                           $"A  proactive: spotted at {ev.DetectedAtSeconds / 60f:0.0} min of {ShiftLength / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
                           (streakPaid ? $"\nStreak: three clean reports · +{XpRules.StreakBonus} XP, +1 hint token" : "");
@@ -610,6 +638,7 @@ namespace Jobsite.Runtime
             }
             else if (outcome == ReportOutcome.FalseReport)
             {
+                AudioDirector.Play("incorrect");
                 Log("ksa", selected.Id, "look-alike reported", Ecd("lookalike_reported"), 0f);
                 Log("ksa", selected.Id, "crew trust", Ecd("lookalike_trust"), 0f);
                 LastKsa = Feedback(Jobsite.Core.Ksa.SDiscriminate, selected.Cfr, "this one is compliant. Confirm it, don't report it: false alarms cost crew trust.");
@@ -619,9 +648,37 @@ namespace Jobsite.Runtime
             Log("report", selected.Id, outcome + ":" + energy + ":" + probability + ":" + severity); tablet.Refresh();
         }
 
+        // Three requirements from today's site: the one this condition breaks and two that belong to something else here.
+        private void AskRule(SiteCondition c)
+        {
+            if (string.IsNullOrEmpty(c.RequirementPlain)) return;
+            var rng = new System.Random(Seed ^ c.Id.Length * 6151);
+            var others = conditions.Where(x => x != null && x.Cfr != c.Cfr && !string.IsNullOrEmpty(x.RequirementPlain) && x.RequirementPlain != c.RequirementPlain)
+                .Select(x => x.RequirementPlain).Distinct().OrderBy(x => x, StringComparer.Ordinal).OrderBy(_ => rng.Next()).Take(2).ToList();
+            if (others.Count < 2) return;
+            ruleCorrect = rng.Next(3);
+            others.Insert(ruleCorrect, c.RequirementPlain);
+            RuleOptions = others; PendingRule = c.Id;
+        }
+
+        public bool RuleIsCorrect(int option) => option == ruleCorrect;
+        public void AnswerRule(int option)
+        {
+            if (PendingRule == null || option < 0 || option >= RuleOptions.Count) return;
+            var c = conditions.First(x => x.Id == PendingRule);
+            var ok = option == ruleCorrect;
+            PendingRule = null;
+            AudioDirector.Play(ok ? "correct" : "incorrect", .8f);
+            Log("quiz", c.Id, ok ? "rule:correct" : "rule:wrong", Ecd("quiz"), ok ? 1f : 0f, c.Cfr);
+            LastKsa = Feedback(Jobsite.Core.Ksa.KStandard, c.Cfr, (ok ? "right, that's the requirement it breaks. " : "not that one. The requirement here: ") + (ok ? "" : c.RequirementPlain));
+            Say(ok ? "Right rule. Now choose the control." : "Check the requirement, then choose the control.");
+            tablet.Refresh();
+        }
+
         public void Control(ControlLevel level)
         {
             if (selected == null || Finished) return;
+            PendingRule = null;
             if (pendingInstall != null && pendingInstall != selected.Id) { Say("Finish your current installation first."); return; }
             var result = Session.ChooseControl(selected.Id, level);
             var best = selected.Spec.BestFeasibleControl;
@@ -667,8 +724,9 @@ namespace Jobsite.Runtime
         public void StopWork()
         {
             if (selected == null || Finished) return;
+            PendingRule = null;
             var result = Session.StopWork(selected.Id);
-            if (result == StopOutcome.Justified) { Xp += XpRules.JustifiedStop; AudioDirector.Play("whistle"); SiteFx.Toast("STOP WORK · crew stands down"); }
+            if (result == StopOutcome.Justified) { SiteFx.StopWork(selected.DisplayName); SiteFx.Impact(SiteFx.Tier.Large, player != null ? player.View.transform : null, UiKit.Bad); Xp += XpRules.JustifiedStop; AudioDirector.Play("whistle"); }
             if (result == StopOutcome.Repeated)
             {
                 // Still honoured (stopping is never wrong to try) but it earns nothing new and costs schedule.
@@ -760,7 +818,7 @@ namespace Jobsite.Runtime
             PendingSpeakUp = null; PendingIncident = null; PendingWeather = null;
             TalkWhy = new QuizSession(new[] { ToolboxTalk.Why(Episode.Number) }, Seed + 2);
             Xp += Session.ConfirmedCompliant * XpRules.ConfirmCompliant;
-            Current = Phase.Closed; MenuOpen = true; Session.Paused = true;
+            Current = Phase.Closed; MenuOpen = true; Session.Paused = true; LastQuiz = null; PendingRule = null;
             Quiz = new QuizSession(Episode.ClosingQuiz(), Seed + 1);
             Say("Shift closed. Review what your crew needed.");
             Log("shift_end", "day", "HII=" + Session.HazardIdentificationIndex.ToString("F2", System.Globalization.CultureInfo.InvariantCulture) + " xp=" + Xp +
@@ -1174,7 +1232,8 @@ namespace Jobsite.Runtime
 
         // Notices are silent (playtest 2026-10-02: the radio squelch on every line read as crackling noise). Alerts that
         // need attention (weather) still play the short, clean radio blip; crew lines are voiced by CrewVoice.
-        public void Say(string text) { notice = text; CrewVoice.SpeakLine(text, Session?.Affect); }
+        public int NoticeCount { get; private set; }   // the same line said twice is still a new line
+        public void Say(string text) { notice = text; NoticeCount++; CrewVoice.SpeakLine(text, Session?.Affect); }
         private void Ping() { }
 
         // Normal reach is the career photo range; overhead hazards (boom near a line) can be photographed from farther.
@@ -1194,14 +1253,14 @@ namespace Jobsite.Runtime
             if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit)) return "";
             actionable = true;
             var station = hit.collider.GetComponentInParent<CheckInStation>();
-            if (station != null) return "E  " + (station.name == "SignInBoard" ? "Sign in" : "Take the " + station.name);
+            if (station != null) return "E  " + (station.Station == CheckInStation.Kind.SignIn ? "Sign in" : "Take the " + CheckInStation.Words(station.Station));
             var crew = hit.collider.GetComponentInParent<CrewMember>();
             if (crew != null) return "E  Talk to " + crew.DisplayName;
             if (Current != Phase.Shift) { actionable = false; return ""; }
             var access = hit.collider.GetComponentInParent<AccessPoint>();
             if (access != null) return "E  " + access.Label;
             if (hit.collider.GetComponentInParent<VehicleController>() != null) return "E  Get in";
-            if (hit.collider.GetComponentInParent<ControlSupply>() != null) return pendingInstall != null ? "E  Pick up the kit" : "Supply rack";
+            if (hit.collider.GetComponentInParent<ControlSupply>() != null) return pendingInstall != null && !Carrying ? "E  Pick up the kit" : "Supply rack";
             if (Carrying) return "E  Set the kit down here";
             // Same prompt on every surface in reach: the crosshair must not single out conditions.
             return "E  Photograph";
@@ -1245,7 +1304,8 @@ namespace Jobsite.Runtime
             if (step != null)
             {
                 Log("mission_step", id, Mission.Completed + "/" + Mission.Mission.Steps.Count + " " + step.Text, step.Ksa, 1f, step.Cfr);
-                Say($"Checklist ✓ {step.Text}. " + (Mission.Complete ? "Inspection complete: sign the log." : "Next: " + Mission.Next.Text + "."));
+                SiteFx.Toast("CHECKLIST · " + step.Text);
+                Say($"Checklist done: {step.Text}. " + (Mission.Complete ? "Inspection complete: sign the log." : "Next: " + Mission.Next.Text + "."));
                 if (Mission.Complete) { Xp += 100; Log("mission_complete", "ep" + Episode.Number, Mission.Mission.Title); }
                 FindFirstObjectByType<ScaffoldCues>()?.Refresh();
             }

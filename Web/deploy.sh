@@ -4,7 +4,7 @@ set -euo pipefail
 cd "$(dirname "$0")"
 rm -rf dist && mkdir -p dist
 cp -r ../Builds/WebGL/. dist/
-cp public/instructor.html public/index.html dist/   # full-window page replaces Unity's template
+cp -r public/. dist/   # full-window page (cover art, fonts) replaces Unity's template
 cat > dist/_headers <<'H'
 /Build/*
   Cache-Control: public, max-age=86400

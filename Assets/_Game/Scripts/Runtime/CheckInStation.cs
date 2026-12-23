@@ -13,11 +13,20 @@ namespace Jobsite.Runtime
 
         public Kind Station => kind;
 
+        // Plain words for the prompt and the check-in line.
+        public static string Words(Kind k) => k switch { Kind.SignIn => "sign-in sheet", Kind.HardHat => "hard hat", Kind.Vest => "vest", Kind.Glasses => "glasses", _ => "gloves" };
+
         public void Configure(Kind k, GameObject visual) { kind = k; hideWhenTaken = visual; }
 
         public void Use(ShiftDirector director)
         {
             director.CheckIn(kind);
+            Take();
+        }
+
+        // The item leaves the table (also when the learner skips the gate).
+        public void Take()
+        {
             if (hideWhenTaken != null && kind != Kind.SignIn) hideWhenTaken.SetActive(false);
         }
     }

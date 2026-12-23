@@ -26,26 +26,26 @@ namespace Jobsite.Runtime
             for (var i = 0; i < 5; i++)
             {
                 var slot = Panel(rt, $"Slot{i + 1}", new Vector2(0, 1), new Vector2(0.52f, 1), new Vector2(0, -8 - i * 62), 56, new Color(1, 1, 1, 0.06f));
-                Text(slot, $"{i + 1}", font, 18, new Color(1f, .78f, .1f), TextAnchor.MiddleLeft, 8);
+                Text(slot, $"{i + 1}", UiKit.Display, 26, UiKit.Accent, TextAnchor.MiddleLeft, 14);
                 board.slots.Add(slot);
                 var target = slot;   // tap/keyboard alternative to dragging: select a card, then a slot
-                slot.gameObject.AddComponent<Button>().onClick.AddListener(() => board.PlacePicked(target));
+                UiKit.Press(slot.gameObject, () => board.PlacePicked(target), new Color(1, 1, 1, .06f), new Color(1, 1, 1, .13f));
             }
             board.pile = Panel(rt, "Pile", new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -8), 5 * 62 - 6, new Color(0, 0, 0, 0));
             var names = HierarchyOrdering.Correct.OrderBy(n => (n.GetHashCode() * 7919) & 0xffff).ToList(); // stable shuffle
             for (var i = 0; i < names.Count; i++)
             {
-                var card = Panel(board.pile, names[i], new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -i * 62), 56, new Color(.19f, .26f, .27f));
-                Text(card, names[i], font, 22, Color.white, TextAnchor.MiddleCenter, 0);
+                var card = Panel(board.pile, names[i], new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -i * 62), 56, UiKit.Raised);
+                Text(card, names[i], UiKit.Display, 25, UiKit.Ink, TextAnchor.MiddleCenter, 0);
                 card.gameObject.AddComponent<CanvasGroup>();
                 var drag = card.gameObject.AddComponent<DragCard>();
                 drag.Init(board, names[i]);
-                card.gameObject.AddComponent<Button>().onClick.AddListener(() => board.Pick(drag));
+                UiKit.Press(card.gameObject, () => board.Pick(drag), UiKit.Raised, UiKit.Hover, "pickup");
             }
-            var check = Panel(rt, "Check", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 30), 50, new Color(1f, .78f, .1f));
+            var check = Panel(rt, "Check", new Vector2(0, 0), new Vector2(1, 0), new Vector2(0, 30), 50, UiKit.Accent);
             check.pivot = new Vector2(0.5f, 0);
-            Text(check, "Check order", font, 22, new Color(.08f, .08f, .08f), TextAnchor.MiddleCenter, 0);
-            check.gameObject.AddComponent<Button>().onClick.AddListener(() => onSubmit(board.Order()));
+            Text(check, "Check order", UiKit.Display, 26, UiKit.OnAccent, TextAnchor.MiddleCenter, 0);
+            UiKit.Press(check.gameObject, () => onSubmit(board.Order()), UiKit.Accent, UiKit.AccentHot);
             return board;
         }
 
@@ -99,7 +99,7 @@ namespace Jobsite.Runtime
             var rt = (RectTransform)go.transform;
             rt.anchorMin = anchorMin; rt.anchorMax = anchorMax; rt.pivot = new Vector2(0.5f, 1);
             rt.anchoredPosition = pos; rt.sizeDelta = new Vector2(0, height);
-            go.GetComponent<Image>().color = color;
+            var img = go.GetComponent<Image>(); if (color.a > 0f) UiKit.Skin(img, color, 11f); else img.color = color;
             return rt;
         }
 
@@ -143,17 +143,17 @@ namespace Jobsite.Runtime
             rt.SetParent(slot, false);
             rt.anchorMin = new Vector2(0.12f, 0); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 0.5f);
             rt.anchoredPosition = Vector2.zero; rt.offsetMin = new Vector2(rt.offsetMin.x, 3); rt.offsetMax = new Vector2(-3, -3);
-            GetComponent<Image>().color = new Color(.23f, .34f, .36f);
+            GetComponent<Image>().color = UiKit.InfoFill; AudioDirector.Play("install");
         }
 
-        public void Highlight(bool on) => GetComponent<Image>().color = on ? new Color(1f, .78f, .1f, .55f) : new Color(.19f, .26f, .27f);
+        public void Highlight(bool on) => GetComponent<Image>().color = on ? UiKit.AccentFill : UiKit.Raised;
 
         public void ReturnHome()
         {
             rt.SetParent(board.Pile, false);
             rt.anchorMin = new Vector2(0, 1); rt.anchorMax = new Vector2(1, 1); rt.pivot = new Vector2(0.5f, 1);
             rt.anchoredPosition = homePos; rt.sizeDelta = new Vector2(0, 56);
-            GetComponent<Image>().color = new Color(.19f, .26f, .27f);
+            GetComponent<Image>().color = UiKit.Raised;
         }
     }
 }

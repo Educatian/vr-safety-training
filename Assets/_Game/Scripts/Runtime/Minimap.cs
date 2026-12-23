@@ -73,14 +73,14 @@ namespace Jobsite.Runtime
             closeButton.transform.SetParent(frame, false);
             var cr = (RectTransform)closeButton.transform;
             cr.anchorMin = cr.anchorMax = cr.pivot = Vector2.one; cr.sizeDelta = new Vector2(64, 64); cr.anchoredPosition = new Vector2(-14, -14);
-            closeButton.GetComponent<Image>().color = new Color(0.1f, 0.12f, 0.13f, 0.9f);
+            closeButton.GetComponent<Image>().color = UiKit.A(UiKit.Raised, .95f);
             closeButton.GetComponent<Button>().onClick.AddListener(Close);
             foreach (var angle in new[] { 45f, -45f })
             {
                 var bar = new GameObject("Bar", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
                 bar.SetParent(cr, false); bar.anchorMin = bar.anchorMax = bar.pivot = new Vector2(0.5f, 0.5f);
                 bar.sizeDelta = new Vector2(38, 6); bar.localEulerAngles = new Vector3(0, 0, angle);
-                var bi = bar.GetComponent<Image>(); bi.color = new Color(1f, .78f, .1f); bi.raycastTarget = false;
+                var bi = bar.GetComponent<Image>(); bi.color = UiKit.Accent; bi.raycastTarget = false;
             }
             var hint = new GameObject("CloseHint", typeof(RectTransform), typeof(Text), typeof(Outline)).GetComponent<Text>();
             hint.transform.SetParent(frame, false);
@@ -101,7 +101,7 @@ namespace Jobsite.Runtime
             var aerial = phases != null ? Resources.Load<Texture2D>("UI/Aerial_" + phases.Day) : null;
             if (aerial != null) map.texture = aerial;
             foreach (var crew in FindObjectsByType<CrewMember>(FindObjectsSortMode.None))
-                marks.Add((crew.transform, Dot(new Color(0.2f, 0.7f, 1f), 16, crew.DisplayName.Substring(0, 1)), null));
+                marks.Add((crew.transform, Dot(UiKit.Info, 22, crew.DisplayName.Substring(0, 1)), null));
         }
 
         private bool conditionsAdded;
@@ -110,7 +110,7 @@ namespace Jobsite.Runtime
             if (conditionsAdded || director == null || director.Session == null) return;
             conditionsAdded = true;
             foreach (var c in director.Conditions)
-                marks.Add((c.transform, Dot(new Color(1f, .78f, .1f), 14, "!"), c));
+                marks.Add((c.transform, Dot(UiKit.Accent, 22, "!"), c));
             arrow.SetAsLastSibling();
         }
 
@@ -169,7 +169,8 @@ namespace Jobsite.Runtime
         {
             var rt = new GameObject("Mark", typeof(RectTransform), typeof(Image)).GetComponent<RectTransform>();
             rt.SetParent(frame, false); rt.sizeDelta = new Vector2(size, size);
-            rt.GetComponent<Image>().color = color;
+            var di = rt.GetComponent<Image>(); di.sprite = UiKit.Dot; di.color = color; di.raycastTarget = false;
+            var edge = rt.gameObject.AddComponent<Outline>(); edge.effectColor = new Color(0, 0, 0, .7f); edge.effectDistance = new Vector2(1.5f, -1.5f);
             var t = new GameObject("Glyph", typeof(RectTransform), typeof(Text)).GetComponent<Text>();
             t.transform.SetParent(rt, false); Fill(t.rectTransform);
             t.font = Resources.Load<Font>("Fonts/BarlowCondensed-SemiBold") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf");

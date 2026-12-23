@@ -6,6 +6,9 @@ namespace Jobsite.Runtime
     public static class GameSettings
     {
         public static float MasterVolume { get => PlayerPrefs.GetFloat("set_master", 0.8f); set { PlayerPrefs.SetFloat("set_master", value); Apply(); } }
+        public static float MusicVolume { get => PlayerPrefs.GetFloat("set_music", 0.55f); set => PlayerPrefs.SetFloat("set_music", value); }
+        public static float SfxVolume { get => PlayerPrefs.GetFloat("set_sfx", 1f); set => PlayerPrefs.SetFloat("set_sfx", value); }
+        public static bool Muted { get => PlayerPrefs.GetInt("set_mute", 0) == 1; set { PlayerPrefs.SetInt("set_mute", value ? 1 : 0); Apply(); } }
         public static float VoiceVolume { get => PlayerPrefs.GetFloat("set_voice", 1f); set => PlayerPrefs.SetFloat("set_voice", value); }
         public static float MouseSensitivity { get => PlayerPrefs.GetFloat("set_mouse", 0.13f); set => PlayerPrefs.SetFloat("set_mouse", value); }
         public static bool InvertY { get => PlayerPrefs.GetInt("set_invert", 0) == 1; set => PlayerPrefs.SetInt("set_invert", value ? 1 : 0); }
@@ -42,9 +45,10 @@ namespace Jobsite.Runtime
 
         public static void Apply()
         {
-            AudioListener.volume = ForceMute ? 0f : MasterVolume;
+            AudioListener.volume = ForceMute || Muted ? 0f : MasterVolume;
             var levels = QualitySettings.names.Length;
             if (levels > 0) QualitySettings.SetQualityLevel(Mathf.Clamp(Mathf.RoundToInt(Quality / 2f * (levels - 1)), 0, levels - 1), true);
+            RenderQuality.Apply(Quality);
         }
 
         [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.AfterSceneLoad)]
