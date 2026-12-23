@@ -306,6 +306,9 @@ namespace Jobsite.Runtime
             img.texture = tex; img.uvRect = uv; img.color = lit ? Color.white : new Color(.35f, .35f, .35f);
         }
 
+        // A card has a fixed height: at large text sizes the copy shrinks to its box instead of running over the button.
+        private static void Fit(Text t) { t.resizeTextForBestFit = true; t.resizeTextMaxSize = t.fontSize; t.resizeTextMinSize = 11; t.verticalOverflow = VerticalWrapMode.Truncate; }
+
         private void EpisodeCards()
         {
             var n = Episodes.All.Count;
@@ -325,9 +328,9 @@ namespace Jobsite.Runtime
                 var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, "EPISODE " + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, 20, open ? null : "lock");
                 if (best >= 0) { var done = UiKit.Strip(card, "Done", Vector2.one, Vector2.one, new Vector2(-18, -18), 0); UiKit.Pill(done, best + " XP", UiKit.GoodFill, UiKit.Good, 20, "check"); }
                 UiKit.Label(card, ep.Title, 42, UiKit.Ink, new Vector2(.07f, .405f), new Vector2(.96f, .51f), TextAnchor.MiddleLeft, true);
-                UiKit.Label(card, ep.Topic, 21, UiKit.Soft, new Vector2(.07f, .28f), new Vector2(.95f, .405f), TextAnchor.UpperLeft);
-                UiKit.Label(card, gated ? "Get competent first in: " + string.Join(", ", MasteryStore.CapstoneMissing().Select(a => $"{MasteryGate.AreaName(a)} ({MasteryGate.Practice(a)})"))
-                    : "29 CFR " + string.Join(" · ", ep.Standards), 17, gated ? UiKit.AccentHot : UiKit.Muted, new Vector2(.07f, .15f), new Vector2(.95f, .285f), TextAnchor.UpperLeft);
+                Fit(UiKit.Label(card, ep.Topic, 21, UiKit.Soft, new Vector2(.07f, .29f), new Vector2(.95f, .405f), TextAnchor.UpperLeft));
+                Fit(UiKit.Label(card, gated ? "Get competent first in: " + string.Join(", ", MasteryStore.CapstoneMissing().Select(a => $"{MasteryGate.AreaName(a)} ({MasteryGate.Practice(a)})"))
+                    : "29 CFR " + string.Join(" · ", ep.Standards), 17, gated ? UiKit.AccentHot : UiKit.Muted, new Vector2(.07f, .15f), new Vector2(.95f, .285f), TextAnchor.UpperLeft));
                 var label = !ep.Playable ? "In production" : gated ? "Locked" : best >= 0 ? "Play again" : "Start";
                 var button = UiKit.Box(card, "Play", new Vector2(.06f, .035f), new Vector2(.94f, .135f), open ? UiKit.Raised : UiKit.A(UiKit.Raised, .45f), 11f);
                 UiKit.Label(button, label, 25, open ? UiKit.Ink : UiKit.Muted, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter, true);
@@ -376,9 +379,9 @@ namespace Jobsite.Runtime
             NameTag.Hidden = true;
             Rig(true);
             Panel(canvas.transform, "LetterboxTop", new Vector2(0, 0.88f), Vector2.one, Color.black);
-            Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.12f), Color.black);
-            speakerText = Text(canvas.transform, "", 30, Accent, new Vector2(0.15f, 0.125f), new Vector2(0.85f, 0.17f), TextAnchor.LowerCenter);
-            captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.015f), new Vector2(0.88f, 0.115f), TextAnchor.MiddleCenter);
+            Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.16f), Color.black);   // tall enough for the speaker's name too
+            speakerText = Text(canvas.transform, "", 28, Accent, new Vector2(0.15f, 0.115f), new Vector2(0.85f, 0.155f), TextAnchor.MiddleCenter);
+            captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.012f), new Vector2(0.88f, 0.112f), TextAnchor.MiddleCenter);
             Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.85f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
             StartCoroutine(WatchSkip());
 

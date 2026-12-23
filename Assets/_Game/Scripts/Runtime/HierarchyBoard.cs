@@ -32,7 +32,7 @@ namespace Jobsite.Runtime
                 UiKit.Press(slot.gameObject, () => board.PlacePicked(target), new Color(1, 1, 1, .06f), new Color(1, 1, 1, .13f));
             }
             board.pile = Panel(rt, "Pile", new Vector2(0.55f, 1), new Vector2(1, 1), new Vector2(0, -8), 5 * 62 - 6, new Color(0, 0, 0, 0));
-            var names = HierarchyOrdering.Correct.OrderBy(n => (n.GetHashCode() * 7919) & 0xffff).ToList(); // stable shuffle
+            var names = new[] { 2, 4, 0, 3, 1 }.Select(i => HierarchyOrdering.Correct[i]).ToList();   // fixed shuffle (the hash one dealt the exact reverse)
             for (var i = 0; i < names.Count; i++)
             {
                 var card = Panel(board.pile, names[i], new Vector2(0, 1), new Vector2(1, 1), new Vector2(0, -i * 62), 56, UiKit.Raised);

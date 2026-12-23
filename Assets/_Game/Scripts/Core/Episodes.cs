@@ -70,7 +70,7 @@ namespace Jobsite.Core
                 {
                     new CameraShot(V(-6, 14, -10), V(8, 9, -2), V(18, 0, 18), 6f),
                     new CameraShot(V(10, 1.8f, -1), V(12.5f, 1.7f, 1.2f), V(12.8f, 1.5f, 3.6f), 5f),
-                    new CameraShot(V(26, 2.4f, 18), V(22, 1.6f, 20), V(20, 0.3f, 22.5f), 6f),
+                    new CameraShot(V(14.5f, 2.2f, 25.5f), V(17f, 1.7f, 24.4f), V(21, 0.8f, 21), 6f),
                 },
                 new[]
                 {

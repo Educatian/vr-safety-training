@@ -232,9 +232,9 @@ namespace Jobsite.Runtime
             if (MobileControls.TakeAct() && onTarget) progress += 0.34f;
             if (onTarget && PrimaryHeld()) progress += Time.deltaTime / holdSeconds;
             else if (!onTarget) progress = Mathf.Max(0f, progress - Time.deltaTime);
-            bar.fillAmount = Mathf.Clamp01(progress);
+            bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);   // width, not Image fill: fill needs a sprite
             bar.transform.parent.gameObject.SetActive(true);
-            SetHint(onTarget ? $"{holdVerb.ToUpperInvariant()} · holding… {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100)}%" : $"{holdVerb.ToUpperInvariant()} · move closer and aim at the condition · Q cancel");
+            SetHint(onTarget ? $"{holdVerb.ToUpperInvariant()} · hold {(MobileControls.Active ? "ACT" : "E")} · {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100)}% · Q cancel" : $"{holdVerb.ToUpperInvariant()} · move closer and aim at the condition · Q cancel");
             if (progress < 1f) return;
             var cb = onHeld;
             AudioDirector.Play("click");
@@ -521,7 +521,7 @@ namespace Jobsite.Runtime
             {
                 var hit = HotspotAtCentre();
                 if (hit == 1) { found = true; SetHint("Defect marked."); AudioDirector.Play("click"); FinishInspect(false); return; }
-                falseMarks++; last = "Nothing wrong there.";
+                falseMarks++; last = "Nothing marked at the centre. Keep turning it.";
             }
             if (Done()) FinishInspect(true);
         }
@@ -638,13 +638,13 @@ namespace Jobsite.Runtime
             var sc = go.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080) / GameSettings.TextScale; sc.matchWidthOrHeight = 1;
             panel = new GameObject("HandsOnPanel", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)panel.transform; rt.anchorMin = new Vector2(0.2f, 0.06f); rt.anchorMax = new Vector2(0.8f, 0.2f); rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var rt = (RectTransform)panel.transform; rt.anchorMin = new Vector2(0.2f, 0.13f); rt.anchorMax = new Vector2(0.8f, 0.27f); rt.offsetMin = rt.offsetMax = Vector2.zero;
             panel.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.06f, 0.82f);
             hint = UiText(panel.transform, "", 26, new Vector2(0.03f, 0.1f), new Vector2(0.97f, 0.95f));
             hint.alignment = TextAnchor.MiddleCenter;
             var barBg = UiRect(panel.transform, "HoldBarBg", new Vector2(0.2f, 0.04f), new Vector2(0.8f, 0.12f), new Color(1, 1, 1, .15f));
             bar = UiRect(barBg, "HoldBar", Vector2.zero, Vector2.one, new Color(1f, .78f, .1f)).GetComponent<Image>();
-            bar.type = Image.Type.Filled; bar.fillMethod = Image.FillMethod.Horizontal; bar.fillAmount = 0f;
+            bar.rectTransform.anchorMax = new Vector2(0f, 1f);
             barBg.gameObject.SetActive(false);
         }
 

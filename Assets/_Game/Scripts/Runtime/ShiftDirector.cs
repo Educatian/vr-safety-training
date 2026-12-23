@@ -404,7 +404,7 @@ namespace Jobsite.Runtime
         public void Begin()
         {
             Current = Phase.Shift; MenuOpen = false; LastQuiz = null;
-            Say("Walk the site with WASD, drag the mouse to look. Photograph conditions with E.");
+            Say("Walk with WASD, drag to look. Press E to photograph a condition.");
             tablet.Refresh(); Log("shift_begin", "day", "");
             GetComponent<ScaffoldCues>()?.Refresh();
         }
@@ -453,7 +453,7 @@ namespace Jobsite.Runtime
                 AudioDirector.Play("shutter"); tablet.Flash();
                 Log("photo", target != null ? target.Id : "none", target != null ? "invalid-frame" : "empty");
                 SpendShiftTime(PhotoSeconds);
-                Say("Nothing reportable fully in frame. Step back and get all of it in.");
+                Say("Nothing reportable in that shot. Fit all of it in, fill the frame.");
                 return;
             }
             Photograph(target);
@@ -629,10 +629,10 @@ namespace Jobsite.Runtime
                 Log("ksa", selected.Id, "energy=" + energy, Ecd("energy"), energy == spec.Energy ? 1f : 0f);
                 Log("ksa", selected.Id, $"P{probability}xS{severity}", Ecd("risk"), KsaLedger.RiskScore(ev.RiskDeviation));
                 Log("ksa", selected.Id, "t=" + ev.DetectedAtSeconds.ToString("F0"), Ecd("detect_time"), detect);
-                LastKsa = "K  " + (string.IsNullOrEmpty(selected.Cfr) ? spec.Energy + " energy" : selected.Cfr + ": " + selected.Threshold) + "\n" +
-                          "S  recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "correct" : "off") +
+                LastKsa = (string.IsNullOrEmpty(selected.Cfr) ? spec.Energy + " energy" : selected.Cfr + ": " + selected.Threshold) + "\n" +
+                          "Recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "correct" : "off") +
                           " · risk " + (ev.RiskDeviation == 0 ? "on the key" : "±" + ev.RiskDeviation) + "\n" +
-                          $"A  proactive: spotted at {ev.DetectedAtSeconds / 60f:0.0} min of {ShiftLength / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
+                          $"Spotted at {ev.DetectedAtSeconds / 60f:0.0} min of {ShiftLength / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
                           (streakPaid ? $"\nStreak: three clean reports · +{XpRules.StreakBonus} XP, +1 hint token" : "");
                 CrewGestures.ReactNear(selected.transform.position, 12f, CrewGestures.Situation.Acknowledge, selected.PhotoBounds.center);
             }
@@ -684,8 +684,8 @@ namespace Jobsite.Runtime
             var best = selected.Spec.BestFeasibleControl;
             var cs = result == ControlOutcome.Installing || result == ControlOutcome.Assigned || result == ControlOutcome.Eliminated ? KsaLedger.ControlScore(level, best) : -1f;
             Log("control_choose", selected.Id, result + ":" + level, cs >= 0 ? Ecd("control_choose") : (Ksa?)null, cs);
-            if (cs >= 0) LastKsa = Feedback(Jobsite.Core.Ksa.SControl, selected.Cfr, cs >= 1f ? $"{level} is the most effective feasible control here."
-                : $"{level} leans on people. {best} is feasible here and removes the exposure.");
+            if (cs >= 0) LastKsa = Feedback(Jobsite.Core.Ksa.SControl, selected.Cfr, cs >= 1f ? $"{Named(level)} is the most effective feasible control here."
+                : $"{Named(level)} leans on people. {Named(best)} is feasible here and removes the exposure.");
             if (result == ControlOutcome.Installing)
             {
                 pendingInstall = selected.Id;
@@ -1253,6 +1253,7 @@ namespace Jobsite.Runtime
             if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit)) return "";
             actionable = true;
             var station = hit.collider.GetComponentInParent<CheckInStation>();
+            if (station != null && CheckedIn.Contains(station.Station)) { actionable = false; return ""; }
             if (station != null) return "E  " + (station.Station == CheckInStation.Kind.SignIn ? "Sign in" : "Take the " + CheckInStation.Words(station.Station));
             var crew = hit.collider.GetComponentInParent<CrewMember>();
             if (crew != null) return "E  Talk to " + crew.DisplayName;
@@ -1266,8 +1267,9 @@ namespace Jobsite.Runtime
             return "E  Photograph";
         }
 
+        static string Named(ControlLevel l) => l == ControlLevel.Ppe ? "PPE" : l == ControlLevel.Administrative ? "A reminder" : l == ControlLevel.Engineering ? "An engineered fix" : "Elimination";
         static string Feedback(Ksa k, string cfr, string text) =>
-            $"{KsaInfo.Domain(k)}  {KsaInfo.Name(k)}" + (string.IsNullOrEmpty(cfr) ? "" : $" · {cfr}") + ": " + text;
+            KsaInfo.Name(k) + (string.IsNullOrEmpty(cfr) ? "" : $" · {cfr}") + ": " + text;
 
         [Serializable] private sealed class EventRow
         { public string timestamp; public string kind; public string condition; public string detail; public float shiftSeconds; public string cfr; public string ksa; public float score; }

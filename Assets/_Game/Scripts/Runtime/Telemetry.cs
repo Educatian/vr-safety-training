@@ -101,6 +101,13 @@ namespace Jobsite.Runtime
             done($"Withdrawn: {ids.Count} session(s) deleted from the research data.");
         }
 
+        // Unity throws (it does not fail the request) on a plain-http address, which left "sending..." on the debrief for good.
+        public static UnityWebRequestAsyncOperation Send(UnityWebRequest req)
+        {
+            try { return req.SendWebRequest(); }
+            catch (InvalidOperationException) { return null; }   // result stays InProgress, so callers take their offline path
+        }
+
         static IEnumerator Post(string path, string json, Action<string> done)
         {
             using var req = new UnityWebRequest(ServerBase + path, UnityWebRequest.kHttpVerbPOST);
@@ -108,7 +115,7 @@ namespace Jobsite.Runtime
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
             req.timeout = 15;
-            yield return req.SendWebRequest();
+            yield return Send(req);
             done(req.result == UnityWebRequest.Result.Success ? req.downloadHandler.text : null);
         }
     }

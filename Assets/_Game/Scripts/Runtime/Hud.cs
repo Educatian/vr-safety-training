@@ -17,7 +17,7 @@ namespace Jobsite.Runtime
         private Text prompt;
 
         private RectTransform now, status, clock, aim, hints;
-        private Text nowText, nowSub, clockText, fixedText, openText, incidentText, aimKey;
+        private Text nowText, nowSub, clockText, fixedText, openText, incidentText, incidentLabel, aimKey;
         private UiBar nowBar, clockBar;
         private CanvasGroup nowFade;
         private string shownNow = "";
@@ -57,7 +57,7 @@ namespace Jobsite.Runtime
             // Top centre: what the learner has fixed, what is still open, and what went wrong.
             status = UiKit.Strip(root, "Status", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -26), 26, new RectOffset(24, 24, 10, 11));
             UiKit.Skin(status.gameObject.AddComponent<Image>(), UiKit.A(UiKit.Surface, .88f), 14f).raycastTarget = false; UiKit.Dress(status, 14f);
-            fixedText = Count("check", UiKit.Good, "fixed"); openText = Count("warn", UiKit.Accent, "open"); incidentText = Count("stop", UiKit.Bad, "incidents");
+            fixedText = Count("check", UiKit.Good, "fixed"); openText = Count("warn", UiKit.Accent, "open"); incidentText = Count("stop", UiKit.Bad, "incidents"); incidentLabel = incidentText.transform.parent.GetChild(2).GetComponent<Text>();
 
             // Under the map: how much of the shift is left.
             clock = UiKit.Rect(root, "Clock", Vector2.one, Vector2.one); clock.pivot = Vector2.one; clock.sizeDelta = new Vector2(300, 46); clock.anchoredPosition = new Vector2(-24, -350);
@@ -124,6 +124,7 @@ namespace Jobsite.Runtime
             hints.gameObject.SetActive(shift && !MobileControls.Active && !GamepadSupport.Active && !(usedTablet && usedMap));
             if (!shift) return;
             Tick(fixedText, director.FixedCount, ref shownFixed, UiKit.Good); Tick(openText, director.OpenCount, ref shownOpen, UiKit.Accent);
+            incidentLabel.text = director.Session.NearMisses + director.Session.Recordables == 1 ? "incident" : "incidents";
             Tick(incidentText, director.Session.NearMisses + director.Session.Recordables, ref shownIncidents, UiKit.Bad);
             var t = director.Session.Clock; var len = ShiftDirector.ShiftLength;
             clockText.text = $"{(int)t / 60}:{(int)t % 60:00}  of  {(int)len / 60}:00"; clockBar.Set(t / len);
@@ -201,9 +202,9 @@ namespace Jobsite.Runtime
             if (director == null) return;
             Sweat();
             var text = director.AimPrompt(out var actionable);
-            SiteFx.Viewfinder(actionable && text.Contains("Photograph"));   // camera brackets lock on
+            SiteFx.Viewfinder(actionable && text.Contains("Photograph") && !HandsOn.Active);   // camera brackets lock on
             var inWorld = !director.MenuOpen && !director.Finished && !PauseMenu.Paused;
-            aim.gameObject.SetActive(inWorld && text.Length > 0);
+            aim.gameObject.SetActive(inWorld && text.Length > 0 && !HandsOn.Active);   // a hands-on task has its own keys
             prompt.text = text.StartsWith("E  ") ? text.Substring(3) : text;
             aimKey.transform.parent.gameObject.SetActive(text.StartsWith("E  ")); if (GamepadSupport.Active) aimKey.text = "A";
             dot.enabled = inWorld;

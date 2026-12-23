@@ -132,8 +132,12 @@ namespace Jobsite.Core
         public MissionStep(string text, string kind, string[] targets, string detail, string cfr, Ksa ksa, string why)
         { Text = text; Kind = kind; Targets = targets ?? new string[0]; Detail = detail; Cfr = cfr; Ksa = ksa; Why = why; }
 
+        // A photo that caught nothing is logged with what the lens was near, but it is not an inspection: it must not tick a
+        // checklist line or a crew request, or the checklist would say which object is worth another look.
+        static bool Missed(string kind, string detail) => kind == "photo" && (detail == "invalid-frame" || detail == "empty");
+
         public bool Matches(string kind, string id, string detail) =>
-            kind == Kind && (Targets.Length == 0 || Targets.Contains(id)) &&
+            !Missed(kind, detail) && kind == Kind && (Targets.Length == 0 || Targets.Contains(id)) &&
             (string.IsNullOrEmpty(Detail) || (detail ?? "").Contains(Detail));
     }
 

@@ -23,6 +23,8 @@ namespace Jobsite.Runtime
 
         static void Dress(Transform at, bool ramp)
         {
+            // You step over a cord. Its photo volume is 0.6 m high and 6 m long, and it used to stop the learner like a wall.
+            foreach (var c in at.GetComponents<Collider>()) c.isTrigger = true;
             var orange = SurfaceKit.Make("rubber", new Color(.92f, .36f, .05f)); var yellow = SurfaceKit.Make("rubber", new Color(.92f, .72f, .08f));
             foreach (var r in at.GetComponentsInChildren<MeshRenderer>(true).ToArray())
             {

@@ -9,6 +9,16 @@ namespace Jobsite.Tests
             CpArea.FallProtection, 4, 5, ControlLevel.Engineering);
 
         [Test]
+        public void APhotoThatCaughtNothing_TicksNothing()
+        {
+            var step = new MissionStep("Look at the cord", "photo", new[] { "mon-damaged-cord" }, null, "1926.405", Ksa.SInspect, "");
+            Assert.That(step.Matches("photo", "mon-damaged-cord", "invalid-frame"), Is.False);
+            Assert.That(step.Matches("photo", "mon-damaged-cord", "valid-frame"), Is.True);
+            var any = new MissionStep("Photograph something", "photo", null, null, "", Ksa.SInspect, "");
+            Assert.That(any.Matches("photo", "none", "empty"), Is.False);
+        }
+
+        [Test]
         public void FullCredit_ForFindTagRiskAndEngineeredFix()
         {
             var ev = new HazardEvidence { Detected = true, TagCorrect = true, RiskDeviation = 1, AppliedControl = ControlLevel.Engineering };

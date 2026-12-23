@@ -1,0 +1,84 @@
+using System.Collections;
+using System.Collections.Generic;
+using System.Linq;
+using Jobsite.Core;
+using Jobsite.Runtime;
+using NUnit.Framework;
+using UnityEngine;
+using UnityEngine.SceneManagement;
+using UnityEngine.TestTools;
+
+namespace Jobsite.PlayTests
+{
+    // Every other test (and the demo run) places the learner next to a hazard. This one walks: from the gate, over ground a
+    // body fits through, on each of the five days. It exists because a pile, two cords and the crane each carried a collider
+    // far bigger than what was drawn, and a real player could not reach most of Episode 2 or 4.
+    public sealed class WalkabilityTests
+    {
+        const float Cell = .25f, Radius = .35f, Near = 3f;
+
+        static IEnumerator Shift(int ep)
+        {
+            EpisodeDirector.Selected = Episodes.Get(ep); ShiftDirector.SampleHazards = false; EpisodeDirector.SkipIntro = true;
+            yield return SceneManager.LoadSceneAsync("Assets/_Game/Scenes/Jobsite.unity", LoadSceneMode.Single);
+            yield return null; yield return null;
+            Object.FindFirstObjectByType<ShiftDirector>().Begin();
+            yield return null;
+        }
+
+        [UnityTest]
+        public IEnumerator EveryGroundLevelCondition_CanBeWalkedTo([Values(1, 2, 3, 4, 5)] int ep)
+        {
+            yield return Shift(ep);
+            var player = Object.FindFirstObjectByType<SitePlayer>(); var d = Object.FindFirstObjectByType<ShiftDirector>();
+            player.GetComponent<CharacterController>().enabled = false; Physics.SyncTransforms();
+            var start = player.transform.position;
+            var seen = new HashSet<(int, int)> { (0, 0) }; var queue = new Queue<(int, int)>(); queue.Enqueue((0, 0));
+            Vector3 At((int x, int z) c) => new Vector3(start.x + c.x * Cell, 0f, start.z + c.z * Cell);
+            var walls = new Dictionary<Collider, int>();
+            while (queue.Count > 0)
+            {
+                var c = queue.Dequeue();
+                foreach (var (dx, dz) in new[] { (1, 0), (-1, 0), (0, 1), (0, -1) })
+                {
+                    var n = (c.Item1 + dx, c.Item2 + dz); var p = At(n);
+                    if (p.x < -20 || p.x > 130 || p.z < -15 || p.z > 95 || seen.Contains(n)) continue;
+                    // Knee to head: kerbs, mats and slabs are stepped over by the character controller.
+                    var hit = Physics.OverlapCapsule(p + Vector3.up * .75f, p + Vector3.up * 1.5f, Radius, ~0, QueryTriggerInteraction.Ignore);
+                    if (hit.Length > 0) { foreach (var h in hit) { walls.TryGetValue(h, out var k); walls[h] = k + 1; } continue; }
+                    seen.Add(n); queue.Enqueue(n);
+                }
+            }
+            var ground = d.Conditions.Where(c => c.PhotoBounds.min.y < 3f).ToList();
+            Assert.That(ground.Count, Is.GreaterThan(0));
+            var lost = ground.Where(c => !seen.Any(s => { var p = At(s); var q = c.PhotoBounds.ClosestPoint(p); return Vector2.Distance(new Vector2(p.x, p.z), new Vector2(q.x, q.z)) < Near; })).Select(c => c.Id).ToList();
+            var biggest = string.Join("; ", walls.OrderByDescending(w => w.Key.bounds.size.x * w.Key.bounds.size.z).Take(8).Select(w => $"{w.Key.name} {w.Key.GetType().Name} {w.Key.bounds.size}"));
+            Debug.Log($"WALK ep{ep} cells={seen.Count} ground={ground.Count} lost=[{string.Join(",", lost)}] biggest: {biggest}");
+            Assert.That(lost, Is.Empty, $"EP{ep}: a player on foot can't get near these. Biggest solids: {biggest}");
+        }
+
+        [UnityTest]
+        public IEnumerator CordsAreSteppedOver_AndTheCraneIsNoBiggerThanItLooks()
+        {
+            yield return Shift(1);
+            foreach (var c in Object.FindFirstObjectByType<ShiftDirector>().Conditions.Where(c => c.Id == "mon-damaged-cord" || c.Id == "mon-cord-ramp"))
+                Assert.That(c.GetComponent<Collider>().isTrigger, Is.True, c.Id);
+            yield return Shift(4);
+            var box = Object.FindFirstObjectByType<CraneRig>().transform.Find("CarrierCollider").GetComponent<BoxCollider>().bounds.size;
+            Assert.That(Mathf.Max(box.x, box.z), Is.LessThan(12f), "crane carrier " + box);
+        }
+
+        [UnityTest]
+        public IEnumerator FullView_FillsMostOfTheScreen()
+        {
+            yield return Shift(1);
+            var d = Object.FindFirstObjectByType<ShiftDirector>(); d.ToggleTablet(); yield return null; yield return null;
+            FirstPersonTablet.FullView = true; yield return null; yield return null;
+            var screen = Object.FindFirstObjectByType<FieldTablet>().GetComponentsInChildren<UnityEngine.UI.ScrollRect>(true).First().GetComponent<RectTransform>();
+            var canvas = (RectTransform)screen.GetComponentInParent<Canvas>(true).rootCanvas.transform;
+            var share = screen.rect.height * screen.lossyScale.y / (canvas.rect.height * canvas.lossyScale.y);
+            FirstPersonTablet.FullView = false;
+            Assert.That(share, Is.GreaterThan(.75f), "share of the view's height");
+        }
+    }
+}

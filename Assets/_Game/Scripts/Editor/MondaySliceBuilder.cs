@@ -95,6 +95,7 @@ namespace Jobsite.Editor
             var after = Group(go.transform, "Resolved");
             Box(after, "NewCord", at + new Vector3(0, 0.012f, 0), new Vector3(6f, 0.022f, 0.022f), new Color(0.95f, 0.8f, 0.1f));
             AddCollider(go, at + new Vector3(0, 0.3f, 0), new Vector3(6f, 0.6f, 0.8f));
+            go.GetComponent<BoxCollider>().isTrigger = true;   // a cord is stepped over, not walked into
             var c = go.AddComponent<SiteCondition>();
             c.Configure(id, title, why, hazard, EnergySource.Electrical, CpArea.Electrical, hazard ? 3 : 1, hazard ? 4 : 1, before.gameObject, after.gameObject);
             c.SetControlKey(ControlLevel.Engineering, 480f);

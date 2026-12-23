@@ -85,7 +85,8 @@ namespace Jobsite.Runtime
             }
             foreach (var r in model.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             foreach (var c in model.GetComponentsInChildren<Collider>(true)) Destroy(c);
-            canvas = screenRect != null ? screenRect.GetComponentInParent<Canvas>() : null;
+            // Include inactive: the tablet is put away when the scene starts, and without a canvas full view never opened.
+            canvas = screenRect != null ? screenRect.GetComponentInParent<Canvas>(true) : null;
             if (frame != null)
             {
                 frameBase = frame.anchoredPosition;

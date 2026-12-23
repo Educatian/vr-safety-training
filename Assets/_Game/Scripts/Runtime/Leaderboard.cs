@@ -24,7 +24,7 @@ namespace Jobsite.Runtime
         {
             using var req = UnityWebRequest.Get(Telemetry.ServerBase + "/api/scores?day=" + day);
             req.timeout = 10;
-            yield return req.SendWebRequest();
+            yield return Telemetry.Send(req);
             if (req.result != UnityWebRequest.Result.Success) { done(null, "Board offline right now."); yield break; }
             Board b = null;
             try { b = JsonUtility.FromJson<Board>(req.downloadHandler.text); } catch (ArgumentException) { }
@@ -43,7 +43,7 @@ namespace Jobsite.Runtime
             req.downloadHandler = new DownloadHandlerBuffer();
             req.SetRequestHeader("Content-Type", "application/json");
             req.timeout = 10;
-            yield return req.SendWebRequest();
+            yield return Telemetry.Send(req);
             Reply reply = null;
             try { reply = JsonUtility.FromJson<Reply>(req.downloadHandler?.text ?? ""); } catch (ArgumentException) { }
             if (req.result == UnityWebRequest.Result.Success && reply != null && reply.ok) done(reply.rank, reply.players, null);

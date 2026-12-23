@@ -56,8 +56,24 @@ namespace Jobsite.Runtime
             outriggers = beams; slew = slewPivot; boom = boomPivot; teleSections = sections; boomTip = tip; hookBlock = hook; hoistLine = line;
         }
 
+        // The chassis on the ground: not the superstructure, the hook, or the hoist line (a LineRenderer that has not been
+        // drawn yet reports bounds at the world origin, which once stretched this box 43 x 39 m, back to the gate).
+        public static Bounds CarrierBounds(Transform root, Transform house, Transform hook) =>
+            root.GetComponentsInChildren<MeshRenderer>(true).Where(r => (house == null || !r.transform.IsChildOf(house)) && (hook == null || !r.transform.IsChildOf(hook)))
+                .Select(r => r.bounds).DefaultIfEmpty(new Bounds(root.position, Vector3.one)).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+
+        private void FitCarrier()
+        {
+            var box = transform.Find("CarrierCollider")?.GetComponent<BoxCollider>();
+            if (box == null) return;
+            var b = CarrierBounds(transform, slew, hookBlock);
+            box.transform.SetPositionAndRotation(new Vector3(b.center.x, b.min.y + 1.2f, b.center.z), Quaternion.identity);
+            box.center = Vector3.zero; box.size = new Vector3(b.size.x * .8f, 2.4f, b.size.z * .8f);
+        }
+
         private void Awake()
         {
+            FitCarrier();
             if (boom != null) boomRest = boom.localRotation;
             teleRest = new Vector3[teleSections?.Length ?? 0];
             teleDir = new Vector3[teleRest.Length];

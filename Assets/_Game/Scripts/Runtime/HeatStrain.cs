@@ -77,7 +77,7 @@ namespace Jobsite.Runtime
             }
 
             // Symptoms fade in from 35 % strain.
-            var s = Mathf.InverseLerp(0.35f, 1f, Strain);
+            var s = director.Finished ? 0f : Mathf.InverseLerp(0.35f, 1f, Strain);   // off the clock: the debrief is read with clear eyes
             volume.weight = s;
             dof.gaussianStart.value = Mathf.Lerp(6f, 1f, s);
             // Dizziness: a slow sway, swapped in each frame (previous sway removed first, so it never accumulates).

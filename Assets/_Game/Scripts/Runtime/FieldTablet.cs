@@ -155,7 +155,9 @@ namespace Jobsite.Runtime
             else
             {
                 if (state == HazardState.Reported || state == HazardState.Stopped) Label("CHOOSE THE CONTROL", 22, Accent);
-                Pills((state == HazardState.Reported ? "Reported" : "Reported · " + state, state == HazardState.Controlled ? UiKit.GoodFill : state == HazardState.Incident ? UiKit.BadFill : UiKit.AccentFill, state == HazardState.Controlled ? Good : state == HazardState.Incident ? Bad : UiKit.AccentHot));
+                // A reminder or PPE holds only while people keep to it: amber, not the green of a hazard that is gone.
+                var soft = state == HazardState.Controlled && director.Session.GetEvidence(target.Id).AppliedControl >= ControlLevel.Administrative; var solid = state == HazardState.Controlled && !soft;
+                Pills((state == HazardState.Reported ? "Reported" : soft ? "Reported · Held for now" : "Reported · " + state, solid ? UiKit.GoodFill : state == HazardState.Incident ? UiKit.BadFill : UiKit.AccentFill, solid ? Good : state == HazardState.Incident ? Bad : UiKit.AccentHot));
                 if (state == HazardState.Installing && director.PendingInstall == target.Id && director.KitOptions != null)
                 {
                     if (director.ChosenKit < 0)
@@ -230,7 +232,7 @@ namespace Jobsite.Runtime
         // Gate briefing: drag the controls into rank order, then the toolbox quiz, then start the shift.
         private void Briefing()
         {
-            if (!string.IsNullOrEmpty(director.CarryLine)) Label(director.CarryLine, 19, UiKit.Good);
+            if (!string.IsNullOrEmpty(director.CarryLine)) Label(director.CarryLine, 19, UiKit.Info);
             if (director.HierarchyScore < 5)
             {
                 Label("Rank the controls: most effective on top.", 26, UiKit.Ink);
@@ -269,7 +271,7 @@ namespace Jobsite.Runtime
             Label($"Crew trust {s.CrewTrust:+0;-0;0} · Schedule slip {s.ScheduleSlipMinutes:0.0} min · Crew: {ShiftDirector.AffectWord(s.Affect.BandOf(CrewAffect.Crew))} · Ray: {ShiftDirector.AffectWord(s.Affect.BandOf(CrewAffect.Foreman))}", 20, Ink);
             if (director.RequestsIssued > 0) Label($"Crew requests answered {director.RequestsDone}/{director.RequestsIssued}", 20, Ink);
             if (director.EndedEarly) Label($"Shift ended early at {s.Clock / 60f:0.0} min: anything not found counts as missed.", 20, Accent);
-            if (director.EpisodeComplete) { ClosingRest(); DebriefLists(); BackRow(); return; }
+            if (director.EpisodeComplete) { Button("Episode select", EpisodeDirector.BackToMenu); ClosingRest(); DebriefLists(); BackRow(); return; }
             DebriefLists();
             ClosingRest();
         }
@@ -398,7 +400,7 @@ namespace Jobsite.Runtime
                 Button(director.Session.Revealed(id) ? c.DisplayName : c.NeutralName, () => { if (!logListed.Remove(id)) logListed.Add(id); Refresh(); }, null, on);
             }
             var actions = InputBox("Actions taken / required…");
-            actions.characterLimit = 300; actions.text = logActions; actions.onValueChanged.AddListener(v => logActions = v);
+            actions.characterLimit = 300; Tall(actions); actions.text = logActions; actions.onValueChanged.AddListener(v => logActions = v);
             Button("Sign and file the log", () => { logOpen = false; director.SubmitInspectionLog(InspectionLog.Soils[logSoil], logWater, InspectionLog.Systems[logSystem], logListed.ToList(), logActions); }, null, true);
             Button("Back", () => { logOpen = false; Refresh(); });
         }
@@ -503,7 +505,7 @@ namespace Jobsite.Runtime
             {
                 Label("Say it to the crew in your own words (optional): the hazard, what could happen, the fix, the rule, what to do.", 18, Ink);
                 var talk = InputBox("Morning, everyone. Today…");
-                talk.characterLimit = 400; talk.lineType = InputField.LineType.MultiLineNewline;
+                talk.characterLimit = 400; Tall(talk);
                 talk.text = briefDraft; talk.onValueChanged.AddListener(v => briefDraft = v);
                 Button("Brief the crew", () => { var t = briefDraft; briefDraft = ""; director.BriefInOwnWords(t); });
             }
@@ -655,6 +657,14 @@ namespace Jobsite.Runtime
             input.onSubmit.AddListener(v => { chatDraft = ""; director.AskCrew(v); });
             Button("Close (Tab)", director.EndTalk);
             input.ActivateInputField();
+        }
+
+        // Longer answers: wrap over four lines so the learner can read back what they wrote. Enter still submits.
+        private static void Tall(InputField field)
+        {
+            field.lineType = InputField.LineType.MultiLineSubmit;
+            field.GetComponent<LayoutElement>().preferredHeight = 134;
+            foreach (var t in new[] { field.textComponent, (Text)field.placeholder }) { t.alignment = TextAnchor.UpperLeft; t.rectTransform.offsetMin = new Vector2(16, 12); t.rectTransform.offsetMax = new Vector2(-16, -12); }
         }
 
         private InputField InputBox(string placeholder)
@@ -982,7 +992,7 @@ namespace Jobsite.Runtime
             radioShown = notice; radioText.text = notice; radioAt = Time.unscaledTime;
             var who = ""; var said = notice ?? "";
             var cut = said.IndexOf(": ", StringComparison.Ordinal);
-            if (cut > 1 && cut < 18 && char.IsUpper(said[0]) && said.IndexOf('.') is var dot && (dot < 0 || dot > cut)) { who = said.Substring(0, cut); said = said.Substring(cut + 2); }
+            if (cut > 1 && cut < 18 && char.IsUpper(said[0]) && said.IndexOf('.') is var dot && (dot < 0 || dot > cut)) { who = said.Substring(0, cut); said = said.Substring(cut + 2); if (said.Length > 0) said = char.ToUpperInvariant(said[0]) + said.Substring(1); }
             radioWho.text = who.Length > 0 ? who.ToUpperInvariant() : "FIELD NOTE"; radioBody.text = said;
             radioIcon.sprite = UiKit.Icon(who.Length > 0 ? "radio" : "info");
             radioWho.rectTransform.offsetMin = new Vector2(84, -42); radioWho.rectTransform.offsetMax = new Vector2(-16, -12);
