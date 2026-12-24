@@ -435,7 +435,12 @@ namespace Jobsite.Runtime
         {
             if (MenuOpen || Finished) return;
             var ray = player.View.ViewportPointToRay(new Vector3(.5f, .5f));
-            if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit)) { Say("Move closer. Center it in your view."); return; }
+            if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit))
+            {
+                var framed = Current == Phase.Shift && !Carrying ? InBrackets() : null;     // the dot just missed it
+                if (framed != null) { Photograph(framed); return; }
+                Say("Move closer. Center it in your view."); return;
+            }
 
             var station = hit.collider.GetComponentInParent<CheckInStation>();
             if (station != null) { station.Use(this); return; }
@@ -451,6 +456,7 @@ namespace Jobsite.Runtime
 
             var target = hit.collider.GetComponentInParent<SiteCondition>();
             if (Carrying) { PlaceKit(target, hit.point); return; }
+            if (target == null) target = InBrackets();
             // Anything can be photographed. An empty or badly framed shot gets the same answer either way, so the
             // camera never tells the learner which objects are conditions (GDD pillar 1).
             if (target == null || !PhotoValid(target))
@@ -599,21 +605,40 @@ namespace Jobsite.Runtime
             CrewGestures.ReactNear(goal.transform.position, 12f, CrewGestures.Situation.ControlInstalled, goal.PhotoBounds.center);
         }
 
+        // The middle dot can rest on the ground in front of what the brackets hold (a worker below the trench edge). What fills the
+        // frame, sits in the brackets and can be seen from here is what was photographed.
+        public SiteCondition InBrackets()
+        {
+            var eye = player.View.transform.position; SiteCondition best = null; var nearest = .1f;
+            foreach (var c in conditions)
+            {
+                if (c == null || !c.isActiveAndEnabled) continue;
+                var b = c.PhotoBounds; var reach = Mathf.Max(Career.PhotoRange, c.PhotoRange); var p = player.View.WorldToViewportPoint(b.center);
+                var off = Vector2.Distance(new Vector2(p.x, p.y), new Vector2(.5f, .5f));
+                if (p.z <= 0 || off >= nearest || Vector3.Distance(eye, b.ClosestPoint(eye)) > reach || !PhotoValid(c)) continue;
+                for (var i = 0; i < 27; i++)
+                {
+                    var to = b.min + Vector3.Scale(b.size, new Vector3(.1f + .4f * (i % 3), .1f + .4f * (i / 3 % 3), .1f + .4f * (i / 9))) - eye;
+                    if (!Physics.Raycast(eye, to, out var h, to.magnitude, ~0, QueryTriggerInteraction.Collide) || h.collider.GetComponentInParent<SiteCondition>() != c) continue;
+                    best = c; nearest = off; break;
+                }
+            }
+            return best;
+        }
+
         public bool PhotoValid(SiteCondition target)
         {
-            var bounds = target.PhotoBounds;
-            var min = Vector2.one; var max = Vector2.zero;
-            for (var i = 0; i < 8; i++)
+            // The hazard's box is bigger than what can be seen of it (a trench's goes underground), so not every corner has to be in:
+            // 85% of it does, and the longer side spans >= 30% of the view (tall, thin hazards included).
+            const float slack = .06f; const int n = 5;
+            var bounds = target.PhotoBounds; var min = Vector2.one * 9f; var max = -min; var seen = 0;
+            for (var x = 0; x < n; x++) for (var y = 0; y < n; y++) for (var z = 0; z < n; z++)
             {
-                var corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                var p = player.View.WorldToViewportPoint(corner);
-                if (p.z <= 0) return false;
-                min = Vector2.Min(min, p); max = Vector2.Max(max, p);
+                var p = player.View.WorldToViewportPoint(bounds.min + Vector3.Scale(bounds.size, new Vector3(x, y, z) / (n - 1)));
+                if (p.z <= 0 || p.x < -slack || p.y < -slack || p.x > 1 + slack || p.y > 1 + slack) continue;
+                seen++; min = Vector2.Min(min, p); max = Vector2.Max(max, p);
             }
-            // Fully in frame and the longer side spans >= 30% of the view (tall, thin hazards included).
-            // The box is a little bigger than the thing itself, so a sliver of it may leave the frame.
-            const float slack = .06f;
-            return min.x >= -slack && min.y >= -slack && max.x <= 1 + slack && max.y <= 1 + slack && Mathf.Max(max.x - min.x, max.y - min.y) >= (target.PhotoRange > 0 ? .15f : .3f);     // overhead work is shot from further off
+            return seen >= .85f * n * n * n && Mathf.Max(max.x - min.x, max.y - min.y) >= (target.PhotoRange > 0 ? .15f : .3f);     // overhead work is shot from further off
         }
 
         public void Report(EnergySource energy, int probability, int severity)

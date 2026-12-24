@@ -26,6 +26,20 @@ namespace Jobsite.PlayTests
             yield return null;
         }
 
+        // Playtest 2026-12-23: the pipe layer dead centre in the brackets, 2 m away, and the photo refused over one buried corner.
+        [UnityTest]
+        public IEnumerator TrenchPhoto_WorkerFramedFromTheEdge_IsAccepted()
+        {
+            yield return Shift(2);
+            var player = Object.FindFirstObjectByType<SitePlayer>(); var d = Object.FindFirstObjectByType<ShiftDirector>();
+            var trench = d.Conditions.First(c => c.Id == "tue-no-protective-system"); var view = player.View.transform; view.SetParent(null, true);
+            void Look(Vector3 from, Vector3 at) => view.SetPositionAndRotation(from, Quaternion.LookRotation(at - from));
+            Look(new Vector3(64.2f, 1.75f, 23.7f), new Vector3(66f, -.9f, 26.4f)); Assert.That(d.PhotoValid(trench), Is.True);
+            Look(new Vector3(63.9f, 1.75f, 24.6f), new Vector3(66f, -.9f, 26.4f)); Assert.That(d.InBrackets(), Is.EqualTo(trench), "the dot rests on the ground short of the edge");
+            Look(new Vector3(63.9f, 1.75f, 24.6f), new Vector3(60f, .5f, 20f)); Assert.That(d.InBrackets(), Is.Null, "facing away");
+            Look(new Vector3(64.2f, 1.75f, 23.7f), new Vector3(66f, .5f, 21f)); Assert.That(d.PhotoValid(trench), Is.False, "looking past it is still no photo");
+        }
+
         // A fixed hazard also stands in for "the crew did this one right", so there has to be something there to look at.
         [UnityTest]
         public IEnumerator EveryFixedHazard_ShowsItsControl([Values(1, 2, 3, 4, 5)] int ep)
