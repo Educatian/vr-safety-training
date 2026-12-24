@@ -993,6 +993,9 @@ namespace Jobsite.Runtime
                 radioBody = UiKit.Label(radioCard, "", 25, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
             }
             if (director.NoticeCount != radioCount) { radioCount = director.NoticeCount; radioAt = Time.unscaledTime; }
+            // Under a full page at a large text size the note runs the width of the view, so it stays below the page.
+            var end = director.MenuOpen && FirstPersonTablet.FullView && GameSettings.TextScale > 1.1f ? .94f : .5f;
+            if (radioCard.anchorMax.x != end) { radioCard.anchorMax = new Vector2(end, .03f); Measure(); }
             // Read once, then out of the way: longer lines stay longer.
             var alpha = Mathf.Clamp01(7f + (radioShown?.Length ?? 0) * .06f - (Time.unscaledTime - radioAt)); if (radioFade == null) radioFade = radioCard.gameObject.AddComponent<CanvasGroup>(); radioFade.alpha = radioShown == notice ? alpha : 1f; radioFade.blocksRaycasts = false;
             if (radioShown == notice) { var fresh = Mathf.Clamp01(1f - (Time.unscaledTime - radioAt) * 1.6f); radioIcon.transform.localScale = Vector3.one * (1f + .18f * fresh * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 14f))); return; }
@@ -1004,10 +1007,15 @@ namespace Jobsite.Runtime
             radioIcon.sprite = UiKit.Icon(who.Length > 0 ? "radio" : "info");
             radioWho.rectTransform.offsetMin = new Vector2(84, -42); radioWho.rectTransform.offsetMax = new Vector2(-16, -12);
             radioBody.rectTransform.offsetMin = new Vector2(84, 10); radioBody.rectTransform.offsetMax = new Vector2(-18, -40);
-            var width = Mathf.Max(200f, ((RectTransform)radioCard.parent).rect.width * .48f - 102f);
-            var set = radioBody.GetGenerationSettings(new Vector2(width, 0)); var tall = radioBody.cachedTextGeneratorForLayout.GetPreferredHeight(said, set) / radioBody.pixelsPerUnit;
-            radioCard.sizeDelta = new Vector2(0, Mathf.Max(78f, tall + 56f));
+            Measure();
             radioCard.gameObject.SetActive(said.Length > 0);
+        }
+
+        private void Measure()
+        {
+            var width = Mathf.Max(200f, ((RectTransform)radioCard.parent).rect.width * (radioCard.anchorMax.x - .02f) - 102f);
+            var set = radioBody.GetGenerationSettings(new Vector2(width, 0)); var tall = radioBody.cachedTextGeneratorForLayout.GetPreferredHeight(radioBody.text, set) / radioBody.pixelsPerUnit;
+            radioCard.sizeDelta = new Vector2(0, Mathf.Max(78f, tall + 56f));
         }
     }
 }

@@ -18,7 +18,12 @@ namespace Jobsite.Runtime
         private static void OnLoaded(Scene s, LoadSceneMode m)
         {
             var all = s.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).ToList();
-            foreach (var t in all.Where(t => (t.name == "StairTower" || t.name == "StairTower_Ext") && t.GetComponent<Collider>() != null))
+            // Friday's uncapped rebar stands where the pump-house tower stood, so it was buried inside a block nobody could look into.
+            // The deck work is over by then: the tower has gone.
+            var phase = Object.FindFirstObjectByType<SitePhaseController>();
+            if (phase != null && phase.Day == WorkDay.Fri)
+                foreach (var t in all.Where(t => t.name == "StairTower")) t.gameObject.SetActive(false);
+            foreach (var t in all.Where(t => t.gameObject.activeSelf && (t.name == "StairTower" || t.name == "StairTower_Ext") && t.GetComponent<Collider>() != null))
             {
                 var b = new Bounds(t.position, t.lossyScale);      // a unit cube scaled to the tower
                 Dress(t, b, t.name == "StairTower" ? b.max.y + .075f : 16f);

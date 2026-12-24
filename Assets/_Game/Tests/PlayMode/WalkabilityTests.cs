@@ -55,6 +55,22 @@ namespace Jobsite.PlayTests
             var biggest = string.Join("; ", walls.OrderByDescending(w => w.Key.bounds.size.x * w.Key.bounds.size.z).Take(8).Select(w => $"{w.Key.name} {w.Key.GetType().Name} {w.Key.bounds.size}"));
             Debug.Log($"WALK ep{ep} cells={seen.Count} ground={ground.Count} lost=[{string.Join(",", lost)}] biggest: {biggest}");
             Assert.That(lost, Is.Empty, $"EP{ep}: a player on foot can't get near these. Biggest solids: {biggest}");
+
+            // ... and from somewhere near it, the crosshair lands on it and the whole of it fits the frame.
+            var view = player.View.transform; view.SetParent(null, true); var hidden = new List<string>();
+            foreach (var c in d.Conditions.Where(c => c.PhotoBounds.min.y < 3f || c.PhotoRange > 0))
+            {
+                var b = c.PhotoBounds; var reach = Mathf.Max(5f, c.PhotoRange); var blockers = new Dictionary<string, int>(); var ok = false;
+                foreach (var s in seen)
+                {
+                    var eye = At(s) + Vector3.up * 1.65f; if (Vector3.Distance(eye, b.ClosestPoint(eye)) > reach) continue;
+                    if (!Physics.Raycast(eye, b.center - eye, out var hit, reach + 3f, ~0, QueryTriggerInteraction.Collide)) continue;
+                    if (hit.collider.GetComponentInParent<SiteCondition>() != c || hit.distance > reach) { blockers.TryGetValue(hit.collider.name, out var k); blockers[hit.collider.name] = k + 1; continue; }
+                    view.SetPositionAndRotation(eye, Quaternion.LookRotation(b.center - eye)); if (d.PhotoValid(c)) { ok = true; break; }
+                }
+                if (!ok) hidden.Add(c.Id + " behind " + string.Join("/", blockers.OrderByDescending(x => x.Value).Take(3).Select(x => x.Key)));
+            }
+            Assert.That(hidden, Is.Empty, $"EP{ep}: no spot on foot from which these can be photographed");
         }
 
         // Episode 3 is about the deck. It had no way up, and nothing to stop a walk off its edge. The roof of Episode 4 had its

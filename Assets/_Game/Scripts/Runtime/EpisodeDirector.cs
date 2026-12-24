@@ -108,8 +108,8 @@ namespace Jobsite.Runtime
 
             var tape = UiKit.Rect(root, "Tape", new Vector2(.05f, .945f), new Vector2(.05f, .945f)); tape.pivot = new Vector2(0, .5f); tape.sizeDelta = new Vector2(168, 14); tape.anchoredPosition = Vector2.zero;
             var ti = tape.gameObject.AddComponent<Image>(); ti.sprite = UiKit.Tape; ti.type = Image.Type.Tiled; ti.pixelsPerUnitMultiplier = 3.4f; ti.color = Accent; ti.raycastTarget = false;
-            UiKit.Label(root, "COMPETENT PERSON", 104, UiKit.Ink, new Vector2(.049f, .83f), new Vector2(.62f, .94f), TextAnchor.MiddleLeft, true);
-            UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.62f, .835f));
+            Fit(UiKit.Label(root, "COMPETENT PERSON", 104, UiKit.Ink, new Vector2(.049f, .83f), new Vector2(.6f, .945f), TextAnchor.MiddleLeft, true));
+            Fit(UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.6f, .835f)));
 
             // Who you are so far, and the two things you may want before playing.
             var who = UiKit.Card(root, "Profile", new Vector2(.95f, .955f), new Vector2(.95f, .955f), UiKit.A(UiKit.Surface, .9f), 14f); who.pivot = Vector2.one; who.sizeDelta = new Vector2(430, 92);
@@ -326,9 +326,10 @@ namespace Jobsite.Runtime
                 var pic = UiKit.Box(card, "Picture", new Vector2(0, .47f), Vector2.one, Color.white, 16f); pic.offsetMin = new Vector2(5, 0); pic.offsetMax = new Vector2(-5, -5); pic.gameObject.AddComponent<Mask>(); pic.GetComponent<Image>().raycastTarget = false;
                 Art(pic, "Episodes/EP" + ep.Number, Vector2.zero, Vector2.one, new Rect(.17f, .06f, .66f, .88f), open);
                 var fade = UiKit.Rect(pic, "Fade", Vector2.zero, new Vector2(1, .6f)).gameObject.AddComponent<Image>(); fade.sprite = UiKit.Sheen; fade.color = UiKit.A(UiKit.Surface, .95f); fade.rectTransform.localScale = new Vector3(1, -1, 1); fade.raycastTarget = false;
-                var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, "EPISODE " + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, 20, open ? null : "lock");
-                if (best >= 0) { var done = UiKit.Strip(card, "Done", Vector2.one, Vector2.one, new Vector2(-18, -18), 0); UiKit.Pill(done, best + " XP", UiKit.GoodFill, UiKit.Good, 20, "check"); }
-                UiKit.Label(card, ep.Title, 42, UiKit.Ink, new Vector2(.07f, .405f), new Vector2(.96f, .51f), TextAnchor.MiddleLeft, true);
+                var pill = GameSettings.TextScale > 1.1f ? 14 : 20;     // two pills share the card's width at any text size
+                var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, "EPISODE " + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, pill, open ? null : "lock");
+                if (best >= 0) { var done = UiKit.Strip(card, "Done", Vector2.one, Vector2.one, new Vector2(-18, -18), 0); UiKit.Pill(done, best + " XP", UiKit.GoodFill, UiKit.Good, pill, "check"); }
+                Fit(UiKit.Label(card, ep.Title, 42, UiKit.Ink, new Vector2(.07f, .405f), new Vector2(.96f, .51f), TextAnchor.MiddleLeft, true));
                 Fit(UiKit.Label(card, ep.Topic, 21, UiKit.Soft, new Vector2(.07f, .29f), new Vector2(.95f, .405f), TextAnchor.UpperLeft));
                 Fit(UiKit.Label(card, gated ? "Get competent first in: " + string.Join(", ", MasteryStore.CapstoneMissing().Select(a => $"{MasteryGate.AreaName(a)} ({MasteryGate.Practice(a)})"))
                     : "29 CFR " + string.Join(" · ", ep.Standards), 17, gated ? UiKit.AccentHot : UiKit.Muted, new Vector2(.07f, .15f), new Vector2(.95f, .285f), TextAnchor.UpperLeft));
@@ -383,7 +384,7 @@ namespace Jobsite.Runtime
             Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.16f), Color.black);   // tall enough for the speaker's name too
             speakerText = Text(canvas.transform, "", 28, Accent, new Vector2(0.15f, 0.115f), new Vector2(0.85f, 0.155f), TextAnchor.MiddleCenter);
             captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.012f), new Vector2(0.88f, 0.112f), TextAnchor.MiddleCenter);
-            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.85f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
+            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.7f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
             StartCoroutine(WatchSkip());
 
             // Title card over the Higgsfield key art.
@@ -454,7 +455,7 @@ namespace Jobsite.Runtime
             Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.12f), Color.black);
             captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.015f), new Vector2(0.88f, 0.115f), TextAnchor.MiddleCenter);
             speakerText = null;
-            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.85f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
+            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.7f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
             var fadeIn = Panel(canvas.transform, "FadeIn", Vector2.zero, Vector2.one, Color.black).gameObject.AddComponent<CanvasGroup>();
             StartCoroutine(WatchSkip());
 

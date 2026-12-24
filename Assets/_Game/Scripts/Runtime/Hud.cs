@@ -48,7 +48,7 @@ namespace Jobsite.Runtime
 
             // Top left: the one thing to do next.
             now = UiKit.Card(root, "Now", new Vector2(0, 1), new Vector2(0, 1), UiKit.A(UiKit.Surface, .88f), 14f);
-            now.pivot = new Vector2(0, 1); now.anchoredPosition = new Vector2(28, -26); now.sizeDelta = new Vector2(500, 132); now.GetComponent<Image>().raycastTarget = false;
+            now.pivot = new Vector2(0, 1); now.anchoredPosition = new Vector2(28, -26); now.sizeDelta = new Vector2(GameSettings.TextScale > 1.1f ? 420 : 500, 132); now.GetComponent<Image>().raycastTarget = false;
             nowFade = now.gameObject.AddComponent<CanvasGroup>();
             var edge = UiKit.Box(now, "Marker", new Vector2(0, 0), new Vector2(0, 1), UiKit.Accent, 3f); edge.pivot = new Vector2(0, .5f); edge.sizeDelta = new Vector2(6, -28); edge.anchoredPosition = new Vector2(12, 0);
             nowSub = UiKit.Label(now, "NOW", 21, UiKit.Accent, new Vector2(0, 1), Vector2.one, TextAnchor.UpperLeft, true); nowSub.rectTransform.offsetMin = new Vector2(32, -40); nowSub.rectTransform.offsetMax = new Vector2(-16, -13);
@@ -124,6 +124,8 @@ namespace Jobsite.Runtime
             usedTablet |= director.MenuOpen && director.Current == ShiftDirector.Phase.Shift && Input(k => k.tabKey); usedMap |= Input(k => k.mKey);
             hints.gameObject.SetActive(shift && !HandsOn.Active && !MobileControls.Active && !GamepadSupport.Active && !(usedTablet && usedMap));
             if (!shift) return;
+            // Centred, unless the objective card reaches that far (large text, 4:3 windows): then just right of it.
+            status.anchoredPosition = new Vector2(Mathf.Max(0f, 28f + now.sizeDelta.x + 12f + status.rect.width / 2 - ((RectTransform)status.parent).rect.width / 2), -26f);
             Tick(fixedText, director.FixedCount, ref shownFixed, UiKit.Good); Tick(openText, director.OpenCount, ref shownOpen, UiKit.Accent);
             incidentLabel.text = director.Session.NearMisses + director.Session.Recordables == 1 ? "incident" : "incidents";
             Tick(incidentText, director.Session.NearMisses + director.Session.Recordables, ref shownIncidents, UiKit.Bad);
