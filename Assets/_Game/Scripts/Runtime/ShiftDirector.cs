@@ -349,8 +349,9 @@ namespace Jobsite.Runtime
 
         // ---------- site status (HUD bar): only what the learner has reported, never what is still out there ----------
         public int FixedCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetState(c.Id) == HazardState.Controlled && !HeldForNow(c.Id));
-        /// A reminder or PPE holds only while people keep to it: held, not fixed.
-        public bool HeldForNow(string id) => Session.GetState(id) == HazardState.Controlled && Session.GetEvidence(id).AppliedControl >= ControlLevel.Administrative;
+        /// A reminder or PPE holds only while people keep to it: held, not fixed. Unless it is the best control there is (water, rest, shade).
+        public bool HeldForNow(string id) => Session.GetState(id) == HazardState.Controlled && Session.GetEvidence(id).AppliedControl >= ControlLevel.Administrative && !BestInPlace(id);
+        private bool BestInPlace(string id) { var c = conditions.FirstOrDefault(x => x != null && x.Id == id); return c != null && Session.GetEvidence(id).AppliedControl <= c.Spec.BestFeasibleControl; }
         public int OpenCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetEvidence(c.Id).Detected && (Session.GetState(c.Id) != HazardState.Controlled || HeldForNow(c.Id)));
 
         // ---------- check-in and briefing ----------
@@ -700,7 +701,7 @@ namespace Jobsite.Runtime
             var best = selected.Spec.BestFeasibleControl;
             var cs = result == ControlOutcome.Installing || result == ControlOutcome.Assigned || result == ControlOutcome.Eliminated ? KsaLedger.ControlScore(level, best) : -1f;
             Log("control_choose", selected.Id, result + ":" + level, cs >= 0 ? Ecd("control_choose") : (Ksa?)null, cs);
-            if (cs >= 0) LastKsa = Feedback(Jobsite.Core.Ksa.SControl, selected.Cfr, cs >= 1f ? $"{Named(level)} is the most effective feasible control here."
+            if (cs >= 0) LastKsa = Feedback(Jobsite.Core.Ksa.SControl, selected.Cfr, cs >= 1f ? $"{(level == ControlLevel.Administrative ? "Assigning it to the crew" : Named(level))} is the most effective feasible control here."
                 : $"{Named(level)} leans on people. {Named(best)} is feasible here and removes the exposure.");
             if (result == ControlOutcome.Installing)
             {
@@ -731,11 +732,20 @@ namespace Jobsite.Runtime
                 PendingCoaching = selected.Id;
                 Say(CoachingRubric.Worker.TryGetValue(selected.Id, out var w) ? w : "Worker: What's up?");
             }
-            else if (result == ControlOutcome.Assigned) Say("Temporary control assigned. Check it again later.");
+            else if (result == ControlOutcome.Assigned) Say(AssignedLine(selected.Id));
             else if (result == ControlOutcome.NotFeasible) Say("That control is not feasible here. Choose another.");
             else Say("Report this condition before choosing a control.");
+            if (result == ControlOutcome.Assigned && BestInPlace(selected.Id))
+            {
+                // Nothing better exists for this one, so it is in place now and does not lapse.
+                selected.ShowControl(true); AudioDirector.Play("success");
+                SiteFx.Check(selected.PhotoBounds.center + Vector3.up * selected.PhotoBounds.extents.y);
+                CrewGestures.ReactNear(selected.transform.position, 12f, CrewGestures.Situation.ControlInstalled, selected.PhotoBounds.center);
+            }
             tablet.Refresh();
         }
+
+        private string AssignedLine(string id) => BestInPlace(id) ? "Control in place. The crew has it on the schedule." : "Temporary control assigned. Check it again later.";
 
         public void StopWork()
         {
@@ -1005,7 +1015,7 @@ namespace Jobsite.Runtime
         {
             if (PendingCoaching == null) return;
             Log("coaching", PendingCoaching, "skipped", Ecd("coaching"), 0f);
-            PendingCoaching = null; Say("Temporary control assigned. Check it again later."); tablet.Refresh();
+            Say(AssignedLine(PendingCoaching)); PendingCoaching = null; tablet.Refresh();
         }
 
         public SpokenResult? OwnWordsTalk { get; private set; }

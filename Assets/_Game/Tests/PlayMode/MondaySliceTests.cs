@@ -51,6 +51,22 @@ namespace Jobsite.PlayTests
             Assert.That(director.KitOptions, Is.Null);
         }
 
+        // Playtest 2026-12-23: water, rest and shade is the best control for heat, but the board kept it as "held for now" and
+        // the cooler stayed empty.
+        [UnityTest]
+        public IEnumerator WaterRestShade_CountsAsFixedAndStocksTheStation()
+        {
+            director.Begin();
+            yield return null;
+            var water = director.Conditions.First(c => c.Id == "mon-empty-water"); var fixedBefore = director.FixedCount;
+            Photograph("mon-empty-water", 3.2f, Vector3.back);
+            director.Report(EnergySource.Temperature, 4, 3);
+            director.Control(ControlLevel.Administrative);
+            Assert.That(director.HeldForNow("mon-empty-water"), Is.False);
+            Assert.That(director.FixedCount, Is.EqualTo(fixedBefore + 1));
+            Assert.That(water.transform.Find("Resolved").gameObject.activeInHierarchy, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator MondayLoop_ReportsControlsAndDebriefs()
         {

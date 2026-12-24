@@ -20,7 +20,7 @@ namespace Jobsite.Runtime
                 if (before == null || after == null) continue;
                 switch (c.Id)
                 {
-                    case "mon-trailer-ladder": RoofLadder(s, c.transform, after); break;
+                    case "mon-trailer-ladder": RoofLadder(s, c.transform, before, after); break;
                     case "mon-empty-water": Water(c.transform, before, after); break;
                     case "tue-dry-cutting": WetSaw(before, after); break;
                     case "tue-spoil-at-edge": Setback(before, after); break;
@@ -28,26 +28,31 @@ namespace Jobsite.Runtime
             }
         }
 
-        // Rails 3 ft above the roof edge, 1 out for every 4 up, tied off at the top.
-        private static void RoofLadder(Scene s, Transform at, Transform after)
+        // The same ladder in both states, 1 out for every 4 up. Before, it stops at the roof edge with nothing holding it (the
+        // scene had it sunk into the trailer wall, so nobody could see how far up it went). After: 3 ft above, tied off.
+        private static void RoofLadder(Scene s, Transform at, Transform before, Transform after)
         {
             var plank = after.Find("Ladder_Extended_TiedOff"); if (plank == null) return;
             var trailer = s.GetRootGameObjects().SelectMany(r => r.GetComponentsInChildren<Transform>(true)).Where(t => t.name == "SM_OfficeTrailer")
                 .OrderBy(t => t.position.z).Select(t => t.GetComponentInChildren<Collider>(true)).FirstOrDefault(x => x != null);
             if (trailer == null) return;
             plank.gameObject.SetActive(false);
+            foreach (Transform t in before) t.gameObject.SetActive(false);
             var roof = trailer.bounds.max.y; var face = trailer.bounds.max.z + .05f;
             var foot = new Vector3(at.position.x, .02f, face + roof / 4f); var edge = new Vector3(foot.x, roof, face);
-            var up = (edge - foot).normalized; var length = Vector3.Distance(foot, edge) + .914f / up.y;
-            var lean = Quaternion.LookRotation(Vector3.Cross(Vector3.right, up), up);
+            var up = (edge - foot).normalized; var lean = Quaternion.LookRotation(Vector3.Cross(Vector3.right, up), up);
             var rail = SurfaceKit.Make("paint", new Color(.95f, .72f, .08f)); var metal = SurfaceKit.Make("aluminium", new Color(.78f, .8f, .82f)); var strap = SurfaceKit.Make("rubber", new Color(.9f, .35f, .05f));
-            foreach (var d in new[] { -.21f, .21f })
+            foreach (var (state, above) in new[] { (before, .02f), (after, .914f) })
             {
-                Part(after, "LadderRail", foot + up * (length / 2) + Vector3.right * d, new Vector3(.035f, length, .08f), lean, rail);
-                Part(after, "LadderFoot", foot + Vector3.right * d + Vector3.up * .01f, new Vector3(.08f, .05f, .14f), Quaternion.identity, strap);
-                Part(after, "TieOff", edge + Vector3.right * d + Vector3.up * .05f, new Vector3(.06f, .06f, .3f), Quaternion.identity, strap);
+                var length = Vector3.Distance(foot, edge) + above / up.y;
+                foreach (var d in new[] { -.21f, .21f })
+                {
+                    Part(state, "LadderRail", foot + up * (length / 2) + Vector3.right * d, new Vector3(.035f, length, .08f), lean, rail);
+                    Part(state, "LadderFoot", foot + Vector3.right * d + Vector3.up * .01f, new Vector3(.08f, .05f, .14f), Quaternion.identity, strap);
+                    if (state == after) Part(state, "TieOff", edge + Vector3.right * d + Vector3.up * .05f, new Vector3(.06f, .06f, .3f), Quaternion.identity, strap);
+                }
+                for (var h = .3f; h < length - .1f; h += .305f) Part(state, "Rung", foot + up * h, new Vector3(.42f, .032f, .032f), lean, metal);
             }
-            for (var h = .3f; h < length - .1f; h += .305f) Part(after, "Rung", foot + up * h, new Vector3(.42f, .032f, .032f), lean, metal);
         }
 
         // The table and cooler stay. Empty: the lid is off and lies on the table. Stocked: lid on, cups and the rest schedule out.
@@ -57,6 +62,9 @@ namespace Jobsite.Runtime
             var p = box.position; var foot = p.y - box.lossyScale.y / 2f;
             foreach (var t in before.Cast<Transform>().ToArray()) t.SetParent(at, true);
             box.gameObject.SetActive(false);
+            var top = at.Find("Table");
+            if (top != null) foreach (var x in new[] { -1f, 1f }) foreach (var z in new[] { -1f, 1f })
+                Part(at, "TableLeg", new Vector3(top.position.x + x * (top.lossyScale.x / 2f - .07f), foot / 2f, top.position.z + z * (top.lossyScale.z / 2f - .07f)), new Vector3(.04f, foot, .04f), Quaternion.identity, SurfaceKit.Make("aluminium", new Color(.55f, .57f, .6f)));
             var orange = SurfaceKit.Make("plastic", new Color(.95f, .4f, .05f)); var white = SurfaceKit.Make("plastic", new Color(.93f, .93f, .9f)); var dark = SurfaceKit.Make("plastic", new Color(.05f, .05f, .06f));
             Round(at, "Cooler", new Vector3(p.x, foot + .22f, p.z), .34f, .44f, orange);
             Round(at, "CoolerBand", new Vector3(p.x, foot + .30f, p.z), .345f, .05f, white);

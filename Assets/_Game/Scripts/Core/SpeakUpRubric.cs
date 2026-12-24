@@ -28,10 +28,11 @@ namespace Jobsite.Core
         static readonly string[] HostileWords = { @"\bshut up\b", @"\bback off\b", @"\bnot your call\b", @"\bidiot\b", @"\bstupid\b", @"\bmoron\b", @"\bi don'?t care\b",
             @"\bdo your (own )?job\b", @"\bor else\b", @"\bget you fired\b", @"\breport you\b", @"\bdumb\b", @"\bf+u+c+k", @"\bsh[i1]t\b", @"\bdamn\b", @"\bhell\b" };
         static readonly string[] ReasonWords = { @"fall", @"collapse", @"cave", @"struck", @"crush", @"shock", @"electr", @"hurt", @"injur", @"kill", @"die\b", @"osha", @"1926",
-            @"\bstandard", @"\brule", @"\blaw\b", @"hazard", @"risk", @"\bsafe", @"expos", @"\blife\b", @"\blives\b", @"emergency", @"hospital" };
+            @"\bstandard", @"\brule", @"\blaw\b", @"hazard", @"risk", @"\bsafe", @"expos", @"\blife\b", @"\blives\b", @"emergency", @"hospital",
+            @"\bbur(y|ies|ied)\b", @"\btrap", @"\bpinned\b", @"suffocat", @"\bdead\b", @"\bdeath\b", @"\bburn", @"\bgive way\b", @"\bcome down on\b" };
         static readonly string[] RespectWords = { @"\bplease\b", @"\bthanks?\b", @"\bthank you\b", @"\bi (understand|get it|hear you|know)\b", @"\bappreciate\b", @"\bsorry\b",
             @"\btogether\b", @"\blet'?s\b", @"\bwe\b", @"\bus\b", @"\bray\b" };
-        static readonly string[] OfferWords = { @"\bi'?ll help\b", @"\bhelp (you|get|us)\b", @"\bi'?ll (get|grab|fix|call|bring|set)\b", @"\bquick(ly)?\b", @"\bfast\b",
+        static readonly string[] OfferWords = { @"\bi('?ll| will) help\b", @"\bhelp (you|get|us)\b", @"\bi('?ll| will) (get|grab|fix|call|bring|set)\b", @"\bquick(ly)?\b", @"\bfast\b",
             @"\bminutes?\b", @"\bright away\b", @"\bas soon as\b", @"\bthen (we|you|they)\b", @"\bback to work\b" };
 
         static bool Any(string text, string[] patterns) => patterns.Any(p => Regex.IsMatch(text, p, RegexOptions.IgnoreCase));

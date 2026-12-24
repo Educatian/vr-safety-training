@@ -562,7 +562,7 @@ namespace Jobsite.Runtime
             var recordable = c != null && c.Spec.IsHighSeverity;
             Label(recordable ? "STOP-DOWN · RECORDABLE INCIDENT" : "STOP-DOWN · NEAR MISS", 30, Bad);
             if (c != null) Label(c.DisplayName, 26, UiKit.Ink);
-            Label("What almost happened: " + Debrief.WhatAlmostHappened(id), 20, Ink);
+            Label((recordable ? "What happened: " : "What almost happened: ") + Debrief.WhatAlmostHappened(id), 20, Ink);
             if (c != null && !string.IsNullOrEmpty(c.Cfr)) { Label(c.Cfr + "  ·  " + c.Threshold, 19, Accent); Label(c.RequirementPlain, 19, Ink); }
             var reported = c != null && director.Session.GetEvidence(id).Detected;
             Label(reported ? "You reported it, but no control was in place in time." : "It was on site all along. Nobody reported it in time.", 18, Ink);
@@ -692,7 +692,9 @@ namespace Jobsite.Runtime
             Label("WEATHER ALERT", 30, UiKit.Bad);
             Label(ev.Prompt, 24, UiKit.Ink);
             if (!string.IsNullOrEmpty(ev.Cfr)) Label(ev.Cfr, 17, Accent);
-            for (var i = 0; i < ev.Options.Count; i++) { var k = i; Choice(ev.Options[i].Text, () => director.ChooseWeather(k)); }
+            // Authored best call first; shown in an order that changes with the shift, the same for every redraw.
+            var mix = new System.Random(director.Seed ^ ev.Id.Length * 3571);
+            foreach (var i in Enumerable.Range(0, ev.Options.Count).OrderBy(_ => mix.Next()).ToList()) { var k = i; Choice(ev.Options[k].Text, () => director.ChooseWeather(k)); }
         }
 
         static string BadgeName(Badge b) => b switch

@@ -108,8 +108,10 @@ namespace Jobsite.Runtime
 
             var tape = UiKit.Rect(root, "Tape", new Vector2(.05f, .945f), new Vector2(.05f, .945f)); tape.pivot = new Vector2(0, .5f); tape.sizeDelta = new Vector2(168, 14); tape.anchoredPosition = Vector2.zero;
             var ti = tape.gameObject.AddComponent<Image>(); ti.sprite = UiKit.Tape; ti.type = Image.Type.Tiled; ti.pixelsPerUnitMultiplier = 3.4f; ti.color = Accent; ti.raycastTarget = false;
-            Fit(UiKit.Label(root, "COMPETENT PERSON", 104, UiKit.Ink, new Vector2(.049f, .83f), new Vector2(.6f, .945f), TextAnchor.MiddleLeft, true));
-            Fit(UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.6f, .835f)));
+            var heading = UiKit.Label(root, "COMPETENT PERSON", 104, UiKit.Ink, new Vector2(.049f, .83f), new Vector2(.95f, .945f), TextAnchor.MiddleLeft, true);
+            heading.rectTransform.offsetMax = new Vector2(-460, 0); Fit(heading);   // up to the profile card, however narrow the window
+            var line1 = UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.95f, .835f));
+            line1.rectTransform.offsetMax = new Vector2(-460, 0); Fit(line1);
 
             // Who you are so far, and the two things you may want before playing.
             var who = UiKit.Card(root, "Profile", new Vector2(.95f, .955f), new Vector2(.95f, .955f), UiKit.A(UiKit.Surface, .9f), 14f); who.pivot = Vector2.one; who.sizeDelta = new Vector2(430, Mathf.Min(92f, 108f / GameSettings.TextScale));   // never down onto the two buttons below
@@ -327,7 +329,7 @@ namespace Jobsite.Runtime
                 Art(pic, "Episodes/EP" + ep.Number, Vector2.zero, Vector2.one, new Rect(.17f, .06f, .66f, .88f), open);
                 var fade = UiKit.Rect(pic, "Fade", Vector2.zero, new Vector2(1, .6f)).gameObject.AddComponent<Image>(); fade.sprite = UiKit.Sheen; fade.color = UiKit.A(UiKit.Surface, .95f); fade.rectTransform.localScale = new Vector3(1, -1, 1); fade.raycastTarget = false;
                 var pill = GameSettings.TextScale > 1.1f ? 14 : 20;     // two pills share the card's width at any text size
-                var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, "EPISODE " + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, pill, open ? null : "lock");
+                var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, (1080f / GameSettings.TextScale * Screen.width / Screen.height < 1200f ? "EP " : "EPISODE ") + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, pill, open ? null : "lock");
                 if (best >= 0) { var done = UiKit.Strip(card, "Done", Vector2.one, Vector2.one, new Vector2(-18, -18), 0); UiKit.Pill(done, best + " XP", UiKit.GoodFill, UiKit.Good, pill, "check"); }
                 Fit(UiKit.Label(card, ep.Title, 42, UiKit.Ink, new Vector2(.07f, .405f), new Vector2(.96f, .51f), TextAnchor.MiddleLeft, true));
                 Fit(UiKit.Label(card, ep.Topic, 21, UiKit.Soft, new Vector2(.07f, .29f), new Vector2(.95f, .405f), TextAnchor.UpperLeft));

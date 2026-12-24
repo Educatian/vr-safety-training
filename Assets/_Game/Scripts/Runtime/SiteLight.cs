@@ -43,12 +43,7 @@ namespace Jobsite.Runtime
                 foreach (var r in FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None))
                 {
                     if (r.name != "PineImpostor" || r.sharedMaterial == null) continue;
-                    if (pine == null)
-                    {
-                        pine = new Material(r.sharedMaterial);
-                        var card = Resources.Load<Shader>("Shaders/PineCard");      // same picture, minus the edge-on slivers
-                        if (card != null && card.isSupported) { pine.shader = card; pine.SetFloat("_Sliver", .04f); }
-                    }
+                    if (pine == null) pine = new Material(r.sharedMaterial);
                     r.sharedMaterial = pine;
                 }
             if (pine != null) pine.SetColor("_BaseColor", new Color(1.9f, 2f, 1.9f) * Mathf.Lerp(1f, .5f, storm));

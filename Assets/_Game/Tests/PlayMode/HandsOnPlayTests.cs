@@ -97,6 +97,27 @@ namespace Jobsite.PlayTests
             Assert.That(HandsOn.Active, Is.False);
         }
 
+        // Playtest 2026-12-23: standing 2 m from the saw with the crosshair on the operator, the monitor kept asking to come closer.
+        [UnityTest]
+        public IEnumerator DustMonitor_AimedAtTheOperator_IsOnTarget()
+        {
+            yield return Load(2);
+            var d = D; d.Begin(); yield return null;
+            var saw = C("tue-dry-cutting"); var player = Object.FindFirstObjectByType<SitePlayer>();
+            player.GetComponent<CharacterController>().enabled = false; player.enabled = false;
+            player.transform.position = new Vector3(53.9f, .1f, 14.3f); Physics.SyncTransforms();
+            d.HandsOn.BeginHold(saw, "Dust monitor", "dust", 1f, () => { }, () => { });
+            var h = d.HandsOn; var off = new System.Collections.Generic.List<string>();
+            foreach (var (what, at) in new[] { ("operator", new Vector3(55.4f, 1.1f, 15f)), ("feet", new Vector3(55.3f, .05f, 14.8f)), ("blade", new Vector3(55.9f, .6f, 15f)) })
+            {
+                player.View.transform.rotation = Quaternion.LookRotation(at - player.View.transform.position);
+                yield return null; yield return null;
+                if (!h.OnTarget) off.Add(what);
+            }
+            h.End();
+            Assert.That(off, Is.Empty, "2 m away and looking right at it");
+        }
+
         [UnityTest]
         public IEnumerator Cord_Inspection_FindTheDamage()
         {

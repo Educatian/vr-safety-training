@@ -142,10 +142,13 @@ namespace Jobsite.Runtime
             return hit;
         }
 
+        // The learner's own hands, tablet and tools sit right in front of the eye: never what is being pointed at.
+        private bool Mine(Transform t) => Cam != null && t.IsChildOf(Cam.transform.root);
+
         private void CollectNearby(Bounds area)
         {
             area.Expand(6f);
-            nearby = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => area.Intersects(r.bounds) && r.bounds.size.magnitude < 30f).Cast<Renderer>().ToList();
+            nearby = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => area.Intersects(r.bounds) && r.bounds.size.magnitude < 30f && !Mine(r.transform)).Cast<Renderer>().ToList();
         }
 
         // ---------- update ----------
@@ -224,6 +227,18 @@ namespace Jobsite.Runtime
             markB = Marker("HoldPoint", yellowMat());
         }
 
+        // People have no solid body to hit: aimed at the saw operator, the crosshair point landed on the ground far behind them and
+        // the monitor kept asking to come closer. Looking into the condition from within reach is on target.
+        const float HoldReach = 3.5f;
+        public bool OnTarget { get; private set; }
+        private bool ThroughTarget(out Vector3 p)
+        {
+            var ray = Cam.ViewportPointToRay(new Vector3(.5f, .5f)); var b = target.PhotoBounds;
+            var d = 0f; var into = b.Contains(ray.origin) || b.IntersectRay(ray, out d);
+            d = Mathf.Max(d, 0f); p = ray.GetPoint(d + .3f);
+            return into && d <= HoldReach && !Physics.Raycast(ray, d, ~0, QueryTriggerInteraction.Ignore);   // not through a wall
+        }
+
         // Test hook: the hold completes this frame (the player held long enough on target).
         public void SimHoldComplete() { if (mode == Mode.Hold) progress = 1f; }
 
@@ -231,7 +246,9 @@ namespace Jobsite.Runtime
         {
             var aimed = Aim(out var p);
             var b = target.PhotoBounds; b.Expand(1.2f);
-            var onTarget = aimed && b.Contains(p) && (aimOverride.HasValue || Cam != null && Vector3.Distance(Cam.transform.position, p) <= 3.5f);
+            var onTarget = aimed && b.Contains(p) && (aimOverride.HasValue || Cam != null && Vector3.Distance(Cam.transform.position, p) <= HoldReach);
+            if (!onTarget && !aimOverride.HasValue && Cam != null && ThroughTarget(out var q)) { onTarget = aimed = true; p = q; }
+            OnTarget = onTarget;
             markB.gameObject.SetActive(aimed); if (aimed) markB.position = p;
             if (MobileControls.TakeAct() && onTarget) progress += 0.34f;
             if (onTarget && PrimaryHeld()) progress += Time.deltaTime / holdSeconds;
@@ -299,7 +316,7 @@ namespace Jobsite.Runtime
             if (Mathf.Abs(a) > 0.05f) extIn = Mathf.Clamp(extIn + a * 14f * Time.deltaTime, 0f, 60f);
             if (Mathf.Abs(a2) > 0.05f) runM = Mathf.Clamp(runM + a2 * 0.5f * Time.deltaTime, 0.15f, 2.5f);
             DrawLadder();
-            SetHint($"LADDER SETUP · {Readout} · W/S extension · A/D base · E set · Q cancel" + Last());
+            SetHint("LADDER SETUP · W/S extension · A/D base · E set · Q cancel" + Last());
             if (!Primary()) return;
             Judge(HandsOnRules.Ladder(extIn, riseM, runM));
         }
@@ -309,7 +326,7 @@ namespace Jobsite.Runtime
             if (ladderPanel != null) return;
             ladderPanel = new GameObject("LadderSetup", typeof(RectTransform), typeof(Image));
             ladderPanel.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)ladderPanel.transform; rt.anchorMin = new Vector2(0.62f, 0.3f); rt.anchorMax = new Vector2(0.96f, 0.86f); rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var rt = (RectTransform)ladderPanel.transform; rt.anchorMin = new Vector2(0.47f, 0.3f); rt.anchorMax = new Vector2(0.81f, 0.86f);   // clear of the map and its clock rt.offsetMin = rt.offsetMax = Vector2.zero;
             ladderPanel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.08f, 0.88f);
             UiRect(ladderPanel.transform, "Ground", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.115f), new Color(.55f, .45f, .35f));
             UiRect(ladderPanel.transform, "Wall", new Vector2(0.78f, 0.1f), new Vector2(0.8f, 0.7f), new Color(.7f, .72f, .74f));
