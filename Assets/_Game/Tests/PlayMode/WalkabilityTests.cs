@@ -26,6 +26,21 @@ namespace Jobsite.PlayTests
             yield return null;
         }
 
+        // A fixed hazard also stands in for "the crew did this one right", so there has to be something there to look at.
+        [UnityTest]
+        public IEnumerator EveryFixedHazard_ShowsItsControl([Values(1, 2, 3, 4, 5)] int ep)
+        {
+            yield return Shift(ep);
+            var bare = new List<string>();
+            foreach (var c in Object.FindFirstObjectByType<ShiftDirector>().Conditions.Where(c => c.IsHazard))
+            {
+                c.ShowControl();
+                var seen = c.transform.Find("Resolved").GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToList();
+                if (seen.Count == 0) bare.Add(c.Id);
+            }
+            Assert.That(bare, Is.Empty, $"EP{ep}: nothing is drawn once these are fixed");
+        }
+
         [UnityTest]
         public IEnumerator EveryGroundLevelCondition_CanBeWalkedTo([Values(1, 2, 3, 4, 5)] int ep)
         {

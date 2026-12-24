@@ -18,7 +18,18 @@ namespace Jobsite.Runtime
         {
             foreach (var root in s.GetRootGameObjects())
                 foreach (var c in root.GetComponentsInChildren<SiteCondition>(true))
-                    if (c.Id == "mon-damaged-cord" || c.Id == "mon-cord-ramp") Dress(c.transform, c.Id == "mon-cord-ramp");
+                    if (c.Id == "mon-no-gfci" || c.Id == "mon-gfci-ok") Outlet(c.transform);
+                    else if (c.Id == "mon-damaged-cord" || c.Id == "mon-cord-ramp") Dress(c.transform, c.Id == "mon-cord-ramp");
+        }
+
+        // The outlet post, its box and the drill stay where they are when a GFCI goes in: the scene hid all three, and a
+        // yellow box hung in the air. The adapter plugs in under the box.
+        static void Outlet(Transform at)
+        {
+            var old = at.Find("Unresolved"); if (old == null) return;
+            foreach (var t in old.Cast<Transform>().ToArray()) t.SetParent(at, true);
+            var gfci = at.GetComponentsInChildren<Transform>(true).FirstOrDefault(t => t.name == "InlineGFCI");
+            if (gfci != null) gfci.position = at.position + new Vector3(0, .54f, .09f);
         }
 
         static void Dress(Transform at, bool ramp)

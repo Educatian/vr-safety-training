@@ -108,14 +108,14 @@ namespace Jobsite.Editor
             var go = new GameObject(id);
             go.transform.SetParent(root);
             go.transform.position = at;
-            var before = Group(go.transform, "Unresolved");
-            Box(before, "Stake", at + new Vector3(0, 0.45f, 0), new Vector3(0.08f, 0.9f, 0.08f), new Color(0.6f, 0.5f, 0.35f));
-            Box(before, hazard ? "PlainBox_NoGFCI" : "SpiderBox_GFCI", at + new Vector3(0, 0.7f, 0.08f),
+            var before = Group(go.transform, "Unresolved"); var stays = go.transform;   // post, box and tool stand in both states
+            Box(stays, "Stake", at + new Vector3(0, 0.45f, 0), new Vector3(0.08f, 0.9f, 0.08f), new Color(0.6f, 0.5f, 0.35f));
+            Box(stays, hazard ? "PlainBox_NoGFCI" : "SpiderBox_GFCI", at + new Vector3(0, 0.7f, 0.08f),
                 hazard ? new Vector3(0.12f, 0.18f, 0.06f) : new Vector3(0.35f, 0.3f, 0.25f),
                 hazard ? new Color(0.55f, 0.56f, 0.56f) : new Color(0.95f, 0.75f, 0.05f));
-            Model(before, PolyHaven + "Drill_01_1k.fbx", at + new Vector3(0.4f, 0.02f, 0.2f), 30f);
+            Model(stays, PolyHaven + "Drill_01_1k.fbx", at + new Vector3(0.4f, 0.02f, 0.2f), 30f);
             var after = Group(go.transform, "Resolved");
-            Box(after, "InlineGFCI", at + new Vector3(0.15f, 0.62f, 0.12f), new Vector3(0.1f, 0.14f, 0.06f), new Color(0.95f, 0.75f, 0.05f));
+            Box(after, "InlineGFCI", at + new Vector3(0, 0.54f, 0.09f), new Vector3(0.1f, 0.14f, 0.06f), new Color(0.95f, 0.75f, 0.05f));
             AddCollider(go, at + new Vector3(0.1f, 0.5f, 0.1f), new Vector3(1f, 1f, 0.8f));
             var c = go.AddComponent<SiteCondition>();
             c.Configure(id, title, hazard ? "Handheld tool on an unprotected circuit. Use GFCI protection." : "GFCI-protected temporary power.",
