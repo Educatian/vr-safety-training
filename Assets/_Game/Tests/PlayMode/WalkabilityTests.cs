@@ -86,9 +86,7 @@ namespace Jobsite.PlayTests
                 var solid = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.bounds.size.magnitude < 30f && !(r is ParticleSystemRenderer)).ToList();
                 foreach (var c in d.Conditions.Where(c => !control || c.IsHazard))     // look-alikes never change
                 {
-                    var mine = c.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToList();
-                    var inBox = solid.Count(r => r.bounds.Intersects(c.PhotoBounds)); var own = mine.Count(r => r.bounds.Intersects(c.PhotoBounds));
-                    if (own == 0) Debug.Log($"THERE ep{ep} {(control ? "after" : "before")} {c.Id}: own 0 of {mine.Count}, any {inBox}: {string.Join("/", solid.Where(r => r.bounds.Intersects(c.PhotoBounds)).Take(4).Select(r => r.name))}");
+                    var inBox = solid.Count(r => r.bounds.Intersects(c.PhotoBounds));
                     if (inBox == 0) empty.Add(c.Id + (control ? " after" : " before"));
                 }
             }

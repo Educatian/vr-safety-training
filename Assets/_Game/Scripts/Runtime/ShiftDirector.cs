@@ -1170,7 +1170,7 @@ namespace Jobsite.Runtime
             Log("weather_decision", ev.Id, "q=" + o.Quality + ":" + option, Ecd("weather_decision"), o.Quality / 2f, ev.Cfr);
             LastKsa = Feedback(Jobsite.Core.Ksa.AIntervene, ev.Cfr, o.Quality == 2 ? "you made the call the conditions demanded." : "conditions changed; the plan has to change with them.");
             CrewGestures.Named("Dolores")?.React(o.Quality == 2 ? CrewGestures.Situation.Acknowledge : CrewGestures.Situation.Puzzled);
-            Say((o.Quality == 2 && !o.Feedback.StartsWith("Right") ? "Good call. " : "") + o.Feedback);
+            Say((o.Quality == 2 && !o.Feedback.StartsWith("Right") && !o.Feedback.StartsWith("That's") ? "Good call. " : "") + o.Feedback);
             AudioDirector.Play(o.Quality == 2 ? "success" : "click");
             PendingWeather = null; MenuOpen = false;
             tablet.Refresh();
