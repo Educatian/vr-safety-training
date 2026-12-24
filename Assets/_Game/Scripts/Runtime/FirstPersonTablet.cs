@@ -98,7 +98,7 @@ namespace Jobsite.Runtime
             FitPanel();
             if (oneHanded && gloveL != null) { gloveL.gameObject.SetActive(false); gloveL = null; }
             if (handsPrefab != null) RigHands();
-            FullView = false;
+            FullView = GameSettings.TextScale > 1.1f;   // large text: the handheld glass is too small for it
             BuildViewButton();
         }
 

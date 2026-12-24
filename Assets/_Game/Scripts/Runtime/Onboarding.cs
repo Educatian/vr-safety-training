@@ -16,6 +16,7 @@ namespace Jobsite.Runtime
         const string DoneKey = "onboarding_done";
         public static bool Done { get => PlayerPrefs.GetInt(DoneKey, 0) == 1; set { PlayerPrefs.SetInt(DoneKey, value ? 1 : 0); PlayerPrefs.Save(); } }
         public static bool Busy { get; private set; }      // a step card is up: the HUD objective waits its turn
+        public static bool Asking { get; private set; }    // the gate or practice card is up: answer it before walking on
         public static bool Wanted(ShiftDirector d) => d != null && !ArcadeMode.Active && !DemoAutoplay.Active;
 
         private ShiftDirector director;
@@ -51,7 +52,7 @@ namespace Jobsite.Runtime
         private bool AnyFound() => director.Session != null && director.Conditions.Any(c => director.Session.GetEvidence(c.Id).Detected);
         private void OnDisable() { Busy = false; if (root != null) root.gameObject.SetActive(false); }
         private void OnEnable() { if (root != null) root.gameObject.SetActive(true); }
-        private void OnDestroy() { Busy = false; if (root != null) Destroy(root.gameObject); if (beacon != null) Destroy(beacon); }
+        private void OnDestroy() { Asking = false; Busy = false; if (root != null) Destroy(root.gameObject); if (beacon != null) Destroy(beacon); }
 
         private void Finish()
         {
@@ -64,6 +65,7 @@ namespace Jobsite.Runtime
         {
             if (director == null || director.Session == null || steps == null) return;
             root.gameObject.SetActive(!PauseMenu.Paused);
+            Asking = shown == -1 && card != null;
             // The gate card comes first, before any control is asked for.
             if (shown == -2)
             {
@@ -80,7 +82,7 @@ namespace Jobsite.Runtime
             if (next == 5 && director.Episode.Number != 1) { Finish(); return; }
             if (next != shown) { if (shown >= 0 && next > shown) AudioDirector.Play("correct", .5f); shown = next; StepCard(next); }
             var tablet = director.MenuOpen; Busy = !tablet;
-            if (card != null) card.gameObject.SetActive((!tablet || next == 4 || next >= 6) && !HandsOn.Active);   // a hands-on task explains its own keys
+            if (card != null) card.gameObject.SetActive((!tablet || next == 4 || next >= 6) && !HandsOn.Active && !(tablet && FirstPersonTablet.FullView && root.rect.width < 1700f));   // a hands-on task explains its own keys
             Place(next, tablet);
             Aim(next);
         }
@@ -131,7 +133,7 @@ namespace Jobsite.Runtime
                 "Yes. Every hazard is energy that can reach a person.", "Look for the energy: bare copper is live."),
             ("NAME IT", "Which rule does it break?", new[] { "Keep walkways lit", "Don't use worn or frayed cords", "Wear hearing protection" }, 1,
                 "Right. The rule is what makes it a finding and not an opinion.", "Match the rule to the thing in front of you: the cord itself."),
-            ("FIX IT", "What do you do about it?", new[] { "Tell everyone to step over it", "Hand out gloves", "Take it out of service" }, 2,
+            ("FIX IT", "What do you do about it?", new[] { "Tell crews to step over", "Hand out gloves", "Take it out of service" }, 2,
                 "That's the job. Remove the hazard and nobody has to be careful.", "That leans on people being careful. Get rid of the hazard."),
         };
 
@@ -197,6 +199,11 @@ namespace Jobsite.Runtime
                 // Top left, under the status bar: centred, it sat on the very marker it was talking about.
                 var side = root.rect.width > 1300f ? 0f : .5f;
                 card.anchorMin = card.anchorMax = card.pivot = new Vector2(side, 1); card.anchoredPosition = new Vector2(side > 0 ? 0 : 28, side > 0 ? -232 : -132); return;
+            }
+            if (tablet && FirstPersonTablet.FullView)
+            {
+                // Full view: the page fills the middle. Under it, right of the radio line; at the left it sat on "Submit report".
+                card.anchorMin = card.anchorMax = card.pivot = new Vector2(1, 0); card.anchoredPosition = new Vector2(-88, 18); return;
             }
             card.anchorMin = card.anchorMax = tablet ? new Vector2(0, 0) : new Vector2(.5f, 0);
             card.pivot = tablet ? Vector2.zero : new Vector2(.5f, 0); card.anchoredPosition = tablet ? new Vector2(28, 250) : new Vector2(0, 190);

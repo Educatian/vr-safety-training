@@ -112,7 +112,7 @@ namespace Jobsite.Runtime
             Fit(UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.6f, .835f)));
 
             // Who you are so far, and the two things you may want before playing.
-            var who = UiKit.Card(root, "Profile", new Vector2(.95f, .955f), new Vector2(.95f, .955f), UiKit.A(UiKit.Surface, .9f), 14f); who.pivot = Vector2.one; who.sizeDelta = new Vector2(430, 92);
+            var who = UiKit.Card(root, "Profile", new Vector2(.95f, .955f), new Vector2(.95f, .955f), UiKit.A(UiKit.Surface, .9f), 14f); who.pivot = Vector2.one; who.sizeDelta = new Vector2(430, Mathf.Min(92f, 108f / GameSettings.TextScale));   // never down onto the two buttons below
             var badge = UiKit.Box(who, "Badge", new Vector2(0, .5f), new Vector2(0, .5f), UiKit.AccentFill, 12f); badge.sizeDelta = new Vector2(60, 60); badge.anchoredPosition = new Vector2(48, 0); UiKit.IconAt(badge, "user", Vector2.one * .5f, Vector2.zero, 36, Accent);
             profile = UiKit.Label(who, "", 23, UiKit.Ink, Vector2.zero, Vector2.one); profile.rectTransform.offsetMin = new Vector2(94, 0); profile.supportRichText = true;
             Small(root, "Settings", "gear", new Vector2(.95f, .845f), 0, () => PauseMenu.Open());
@@ -345,7 +345,7 @@ namespace Jobsite.Runtime
         private void ResearchToggle(Transform root)
         {
             var box = UiKit.Box(root, "ResearchToggle", new Vector2(.72f, .025f), new Vector2(.95f, .075f), UiKit.A(UiKit.Raised, .92f), 10f); UiKit.Dress(box, 10f, false);
-            var label = UiKit.Label(box, "", 21, UiKit.Soft, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+            var label = UiKit.Label(box, "", 21, UiKit.Soft, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter); label.rectTransform.offsetMin = new Vector2(12, 0); label.rectTransform.offsetMax = new Vector2(-12, 0); Fit(label);
             void Show() => label.text = GameSettings.ResearchConsent == 1 ? "Research data: sharing · tap to stop" : "Research data: off · tap to opt in";
             Show();
             UiKit.Press(box.gameObject, () => { GameSettings.ResearchConsent = GameSettings.ResearchConsent == 1 ? 0 : 1; PlayerPrefs.Save(); Show(); }, UiKit.A(UiKit.Raised, .92f), UiKit.Hover);

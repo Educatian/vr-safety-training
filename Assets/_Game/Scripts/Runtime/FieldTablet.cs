@@ -44,6 +44,7 @@ namespace Jobsite.Runtime
         private void Update()
         {
             if (director != null) RadioLine(director.Notice);
+            FitGrid();
             // Controller: highlight the first button of a freshly built page (next frame, once the layout exists).
             if (selectPending) { selectPending = false; if (director != null && director.MenuOpen) GamepadSupport.SelectFirst(content); }
         }
@@ -958,13 +959,21 @@ namespace Jobsite.Runtime
             for (var i = 0; i < director.RuleOptions.Count; i++) { var k = i; Option(k, director.RuleOptions[i], () => director.AnswerRule(k)); }
         }
 
+        // Five to a row at whatever width the page has now: it changes under an open page when the view is toggled.
+        private GridLayoutGroup energyGrid;
+        private void FitGrid()
+        {
+            if (energyGrid == null) return;
+            var size = new Vector2(Mathf.Floor((Width - 4 * 8f) / 5f), 92);
+            if (energyGrid.cellSize != size) energyGrid.cellSize = size;
+        }
+
         private void EnergyGrid()
         {
             var row = new GameObject("EnergyGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(content, false); Arrive(row);
             var grid = row.GetComponent<GridLayoutGroup>();
-            var w = Mathf.Floor((Width - 4 * 8f) / 5f);
-            grid.cellSize = new Vector2(w, 92); grid.spacing = new Vector2(8, 8);
+            energyGrid = grid; FitGrid(); grid.spacing = new Vector2(8, 8);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 5;
             row.GetComponent<LayoutElement>().preferredHeight = 192;
             foreach (EnergySource e in Enum.GetValues(typeof(EnergySource)))

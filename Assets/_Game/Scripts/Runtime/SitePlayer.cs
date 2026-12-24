@@ -75,7 +75,7 @@ namespace Jobsite.Runtime
             }
             if (keys.tabKey.wasPressedThisFrame) { director.ToggleTablet(); Release(); }
             if (director.MenuOpen && !Typing && keys.fKey.wasPressedThisFrame) FirstPersonTablet.ToggleFullView();   // full view / handheld
-            if (director.MenuOpen || director.Finished) { Release(); return; }
+            if (director.MenuOpen || director.Finished || Onboarding.Asking) { Release(); return; }
 
             // Mouse drag looks (a drag that starts on UI, e.g. the minimap, doesn't).
             if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
@@ -122,7 +122,7 @@ namespace Jobsite.Runtime
         // A controller with no keyboard/mouse attached.
         private void PadOnly()
         {
-            if (Gamepad.current == null || director.MenuOpen || director.Finished) return;
+            if (Gamepad.current == null || director.MenuOpen || director.Finished || Onboarding.Asking) return;
             Look(GamepadSupport.Look(Time.deltaTime));
             Walk(GamepadSupport.Move, GamepadSupport.Hurry);
             if (GamepadSupport.Pressed(g => g.buttonSouth)) director.Interact();
@@ -131,7 +131,7 @@ namespace Jobsite.Runtime
         // Phones/tablets: stick moves, right-side drag looks, ACT interacts (MobileControls).
         private void TouchUpdate()
         {
-            if (director.MenuOpen || director.Finished) return;
+            if (director.MenuOpen || director.Finished || Onboarding.Asking) return;
             Look(MobileControls.TakeLook());
             Walk(MobileControls.Move, false);
             if (MobileControls.TakeAct()) director.Interact();
