@@ -473,10 +473,23 @@ namespace Jobsite.Runtime
         {
             var root = new GameObject("BarricadeCone").transform; spawned.Add(root.gameObject);
             root.position = at;
+            cones.Add(root);
+            if (SiteCone(root)) return;
             var cone = Mesh("Cone", root, PrimitiveType.Cylinder, new Vector3(0, 0.36f, 0), new Vector3(0.22f, 0.34f, 0.22f), orangeMat());
             Mesh("ConeBand", root, PrimitiveType.Cylinder, new Vector3(0, 0.46f, 0), new Vector3(0.2f, 0.05f, 0.2f), whiteMat());
             Mesh("ConeBase", root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0), new Vector3(0.4f, 0.04f, 0.4f), darkMat());
-            cones.Add(root);
+        }
+
+        // The same traffic cone the site uses elsewhere (the finished barricade is made of them).
+        private bool SiteCone(Transform root)
+        {
+            var model = target == null || target.transform.Find("Resolved") == null ? null
+                : target.transform.Find("Resolved").Cast<Transform>().FirstOrDefault(t => t.name.StartsWith("SM_TrafficCone"));
+            if (model == null) return false;
+            var copy = Instantiate(model.gameObject, root); copy.name = "Cone"; copy.SetActive(true);
+            copy.transform.localPosition = Vector3.zero; copy.transform.rotation = model.rotation;
+            foreach (var c in copy.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            return true;
         }
 
         private void UpdateBarricade()

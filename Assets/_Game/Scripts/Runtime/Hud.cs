@@ -102,6 +102,7 @@ namespace Jobsite.Runtime
                 var total = Enum.GetValues(typeof(CheckInStation.Kind)).Length;
                 return ("GATE", d.CheckedIn.Contains(CheckInStation.Kind.SignIn) ? "Take your hard hat, vest, glasses and gloves" : "Sign in at the board", d.CheckedIn.Count / (float)total);
             }
+            if (d.Carrying && HandsOn.Active) return ("INSTALL", "Put the control in place", -1);
             if (d.Carrying) return ("INSTALL", "Carry the kit to the hazard and set it down", -1);
             if (d.PendingInstall != null) return ("INSTALL", d.KitOptions != null && d.ChosenKit < 0 ? "Choose which control goes in on the tablet" : "Collect the kit at the supply rack", -1);
             if (d.Mission != null && d.Mission.Next != null) return ($"CHECKLIST  {d.Mission.Completed}/{d.Mission.Mission.Steps.Count}", d.Mission.Next.Text, d.Mission.Completed / (float)d.Mission.Mission.Steps.Count);

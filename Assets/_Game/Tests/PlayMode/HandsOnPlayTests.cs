@@ -150,7 +150,9 @@ namespace Jobsite.PlayTests
             yield return StartInstall(c);
             Assert.That(d.HandsOn.Current, Is.EqualTo(HandsOn.Mode.Barricade));
             var h = d.HandsOn; var ctr = h.SwingCenter; var r = h.SwingRadius;
+            foreach (Transform cone in c.transform.Find("Resolved")) Assert.That(cone.position.x, Is.LessThan(65.3f), "no cone hangs over the open trench");
             for (var i = 0; i < 3; i++) h.PlaceCone(ctr + new Vector3(Mathf.Cos(i * 2f) * r * 0.5f, 0, Mathf.Sin(i * 2f) * r * 0.5f));
+            Assert.That(GameObject.Find("BarricadeCone").GetComponentsInChildren<MeshFilter>().Any(m => m.sharedMesh.name.Contains("Cylinder")), Is.False, "the site's own traffic cone");
             h.SimDone(); yield return null;
             Assert.That(h.Current, Is.EqualTo(HandsOn.Mode.Barricade), "a bad ring can be fixed");
             Assert.That(d.Session.GetState(c.Id), Is.Not.EqualTo(HazardState.Controlled));

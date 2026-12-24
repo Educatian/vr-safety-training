@@ -4,7 +4,7 @@ using UnityEngine.SceneManagement;
 
 namespace Jobsite.Runtime
 {
-    // What four of the hazards look like once they are right. The same state stands in for a hazard that this run's crew
+    // What some of the hazards look like once they are right. The same state stands in for a hazard that this run's crew
     // did correctly, so it has to read as the real control: the roof ladder was a yellow plank, the water station a white
     // block hanging in the air, wet cutting was an empty spot, and the moved spoil was simply gone.
     public static class FixedStates
@@ -24,6 +24,8 @@ namespace Jobsite.Runtime
                     case "mon-empty-water": Water(c.transform, before, after); break;
                     case "tue-dry-cutting": WetSaw(before, after); break;
                     case "tue-spoil-at-edge": Setback(before, after); break;
+                    case "wed-short-ladder": DeckLadder(c.transform, before, after); break;
+                    case "tue-swing-radius": Ring(after); break;
                 }
             }
         }
@@ -40,19 +42,43 @@ namespace Jobsite.Runtime
             foreach (Transform t in before) t.gameObject.SetActive(false);
             var roof = trailer.bounds.max.y; var face = trailer.bounds.max.z + .05f;
             var foot = new Vector3(at.position.x, .02f, face + roof / 4f); var edge = new Vector3(foot.x, roof, face);
-            var up = (edge - foot).normalized; var lean = Quaternion.LookRotation(Vector3.Cross(Vector3.right, up), up);
+            LeaningLadder(foot, edge, Vector3.right, before, after);
+        }
+
+        // The deck ladder ran through a steel column and ended underneath the deck, so what it is missing could not be seen.
+        // It leans on the deck edge in the guardrail opening, clear of the column.
+        private static void DeckLadder(Transform at, Transform before, Transform after)
+        {
+            const float Deck = 4.275f, Edge = 33.8f;
+            foreach (var state in new[] { before, after }) foreach (Transform t in state) if (t.name == "ExtensionLadder") t.gameObject.SetActive(false);
+            LeaningLadder(new Vector3(Edge - Deck / 4f, .02f, at.position.z), new Vector3(Edge, Deck, at.position.z), Vector3.back, before, after);
+        }
+
+        // Before: ends level with the landing. After: 3 ft above it and tied off.
+        private static void LeaningLadder(Vector3 foot, Vector3 edge, Vector3 across, Transform before, Transform after)
+        {
+            var up = (edge - foot).normalized; var lean = Quaternion.LookRotation(Vector3.Cross(across, up), up); var level = Quaternion.LookRotation(Vector3.Cross(across, Vector3.up));
             var rail = SurfaceKit.Make("paint", new Color(.95f, .72f, .08f)); var metal = SurfaceKit.Make("aluminium", new Color(.78f, .8f, .82f)); var strap = SurfaceKit.Make("rubber", new Color(.9f, .35f, .05f));
             foreach (var (state, above) in new[] { (before, .02f), (after, .914f) })
             {
                 var length = Vector3.Distance(foot, edge) + above / up.y;
                 foreach (var d in new[] { -.21f, .21f })
                 {
-                    Part(state, "LadderRail", foot + up * (length / 2) + Vector3.right * d, new Vector3(.035f, length, .08f), lean, rail);
-                    Part(state, "LadderFoot", foot + Vector3.right * d + Vector3.up * .01f, new Vector3(.08f, .05f, .14f), Quaternion.identity, strap);
-                    if (state == after) Part(state, "TieOff", edge + Vector3.right * d + Vector3.up * .05f, new Vector3(.06f, .06f, .3f), Quaternion.identity, strap);
+                    Part(state, "LadderRail", foot + up * (length / 2) + across * d, new Vector3(.035f, length, .08f), lean, rail);
+                    Part(state, "LadderFoot", foot + across * d + Vector3.up * .01f, new Vector3(.08f, .05f, .14f), level, strap);
+                    if (state == after) Part(state, "TieOff", edge + across * d + Vector3.up * .05f, new Vector3(.06f, .06f, .3f), level, strap);
                 }
                 for (var h = .3f; h < length - .1f; h += .305f) Part(state, "Rung", foot + up * h, new Vector3(.42f, .032f, .032f), lean, metal);
             }
+        }
+
+        // Two of the ring's cones hung in the air over the open trench, and those on the far side sank into the spoil.
+        // The near bank carries them instead; the trench closes that side.
+        private const float TrenchNear = 65.3f, TrenchBank = .55f;
+        private static void Ring(Transform after)
+        {
+            foreach (var cone in after.Cast<Transform>().Where(t => t.position.x > TrenchNear - TrenchBank).ToList())
+            { var p = cone.position; cone.position = new Vector3(TrenchNear - TrenchBank, p.y, p.z); }
         }
 
         // The table and cooler stay. Empty: the lid is off and lies on the table. Stocked: lid on, cups and the rest schedule out.

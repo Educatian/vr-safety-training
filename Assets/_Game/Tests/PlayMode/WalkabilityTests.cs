@@ -56,6 +56,19 @@ namespace Jobsite.PlayTests
         }
 
         [UnityTest]
+        public IEnumerator DeckLadder_LeansOnTheDeckEdge_ClearOfTheColumn()
+        {
+            yield return Shift(3);
+            var c = Object.FindFirstObjectByType<ShiftDirector>().Conditions.First(x => x.Id == "wed-short-ladder");
+            foreach (var (state, top) in new[] { ("Unresolved", 4.3f), ("Resolved", 5.19f) })
+            {
+                var rails = c.transform.Find(state).GetComponentsInChildren<Renderer>(true).Where(r => r.name == "LadderRail").ToList();
+                Assert.That(rails.Count, Is.EqualTo(2), state);
+                foreach (var r in rails) Assert.That(r.bounds.max.y, Is.EqualTo(top).Within(.06f), state + " height above grade");
+            }
+        }
+
+        [UnityTest]
         public IEnumerator EveryGroundLevelCondition_CanBeWalkedTo([Values(1, 2, 3, 4, 5)] int ep)
         {
             yield return Shift(ep);
