@@ -156,11 +156,13 @@ namespace Jobsite.Runtime
             }
             else
             {
-                if (state == HazardState.Reported || state == HazardState.Stopped) Label("CHOOSE THE CONTROL", 22, Accent);
+                var installing = director.PendingInstall == target.Id && (state == HazardState.Installing || state == HazardState.Stopped);
+                var choosing = !installing && (state == HazardState.Reported || state == HazardState.Stopped);
+                if (choosing) Label("CHOOSE THE CONTROL", 22, Accent);
                 // A reminder or PPE holds only while people keep to it: amber, not the green of a hazard that is gone.
-                var soft = state == HazardState.Controlled && director.Session.GetEvidence(target.Id).AppliedControl >= ControlLevel.Administrative; var solid = state == HazardState.Controlled && !soft;
+                var soft = director.HeldForNow(target.Id); var solid = state == HazardState.Controlled && !soft;
                 Pills((state == HazardState.Reported ? "Reported" : soft ? "Reported · Held for now" : "Reported · " + state, solid ? UiKit.GoodFill : state == HazardState.Incident ? UiKit.BadFill : UiKit.AccentFill, solid ? Good : state == HazardState.Incident ? Bad : UiKit.AccentHot));
-                if (state == HazardState.Installing && director.PendingInstall == target.Id && director.KitOptions != null)
+                if (installing && director.KitOptions != null)
                 {
                     if (director.ChosenKit < 0)
                     {
@@ -172,7 +174,7 @@ namespace Jobsite.Runtime
                 if (!string.IsNullOrEmpty(director.LastFeedback)) Label(director.LastFeedback, 20, Ink);
                 if (!string.IsNullOrEmpty(director.LastKsa)) Label(director.LastKsa, 19, UiKit.Info);
                 Standard(target);
-                if (state == HazardState.Reported || state == HazardState.Stopped)
+                if (choosing)
                 {
                     Button("Eliminate · remove it from service", () => director.Control(ControlLevel.Elimination));
                     Button("Fix · engineered control", () => director.Control(ControlLevel.Engineering), Icon("control_Engineering"));
@@ -310,7 +312,6 @@ namespace Jobsite.Runtime
             Button("Play again · practice round", () => ArcadeMode.StartPractice(), null, false);
             if (!ArcadeMode.Daily) Button("Today's daily site", () => ArcadeMode.StartDaily());
             Button("Course mode · the full 5-day story", EpisodeDirector.BackToMenu);
-            Label("WHAT YOU SAW", 24, Accent);
             DebriefLists();
         }
 

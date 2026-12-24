@@ -294,6 +294,7 @@ namespace Jobsite.Runtime
                 // Stop-down: the tablet opens the "what almost happened" card and the clock waits (GDD N10, §8).
                 Incidents.Add(ev.HazardId);
                 PendingIncident = ev.HazardId;
+                if (pendingInstall == ev.HazardId) DropInstall();
                 if (TalkingTo != null) EndTalk();
                 if (Current == Phase.Shift) { MenuOpen = true; tablet.Refresh(); }
                 Say((ev.Kind == DayEventKind.Recordable ? "Injury on site: " : "Near miss: ") + (at != null ? at.DisplayName : "the crew") + ". All stop. Secure the area.");
@@ -347,8 +348,10 @@ namespace Jobsite.Runtime
         public void MarkCued(string id) => Session?.MarkCued(id);
 
         // ---------- site status (HUD bar): only what the learner has reported, never what is still out there ----------
-        public int FixedCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetState(c.Id) == HazardState.Controlled);
-        public int OpenCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetEvidence(c.Id).Detected && Session.GetState(c.Id) != HazardState.Controlled);
+        public int FixedCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetState(c.Id) == HazardState.Controlled && !HeldForNow(c.Id));
+        /// A reminder or PPE holds only while people keep to it: held, not fixed.
+        public bool HeldForNow(string id) => Session.GetState(id) == HazardState.Controlled && Session.GetEvidence(id).AppliedControl >= ControlLevel.Administrative;
+        public int OpenCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetEvidence(c.Id).Detected && (Session.GetState(c.Id) != HazardState.Controlled || HeldForNow(c.Id)));
 
         // ---------- check-in and briefing ----------
         // Returning players can go straight to the briefing. Logged as skipped, so it never counts as gate evidence.
@@ -567,6 +570,16 @@ namespace Jobsite.Runtime
             if (carriedVisual != null) { Destroy(carriedVisual); carriedVisual = null; }
             LastKsa = Feedback(Jobsite.Core.Ksa.SInstall, goal.Cfr, "control in place at the exposure and verified.");
             InstallSucceeded(goal, "Engineering");
+        }
+
+        // The hazard became an incident before its control was in: the job is over. Left pending, it could never be
+        // finished and every later control was refused ("Finish your current installation first").
+        private void DropInstall()
+        {
+            if (HandsOn.Active) HandsOn.End();
+            if (carriedVisual != null) { Destroy(carriedVisual); carriedVisual = null; }
+            pendingInstall = null;
+            KitOptions = null; KitCorrect = -1; ChosenKit = -1;
         }
 
         private void InstallSucceeded(SiteCondition goal, string how)

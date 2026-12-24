@@ -259,6 +259,21 @@ namespace Jobsite.Tests
         }
 
         [Test]
+        public void StopThenChooseTheFix_TheStopStillHolds()
+        {
+            // Playtest 2026-12-23: picking "Fix" lifted the stop, so the boom arced while the kit was being fetched.
+            var day = NewDay();
+            day.Report("edge", EnergySource.Gravity, 4, 5);
+            day.StopWork("edge");
+            Assert.That(day.ChooseControl("edge", ControlLevel.Engineering), Is.EqualTo(ControlOutcome.Installing));
+            Assert.That(day.GetState("edge"), Is.EqualTo(HazardState.Stopped));
+            day.Advance(DaySession.StopHoldSeconds - 1f);
+            Assert.That(day.GetEvidence("edge").BecameIncident, Is.False);
+            Assert.That(day.CompleteInstall("edge", true), Is.True);
+            Assert.That(day.GetState("edge"), Is.EqualTo(HazardState.Controlled));
+        }
+
+        [Test]
         public void CuedFind_CountsHalfForMastery()
         {
             var clean = NewDay(); var cued = NewDay();

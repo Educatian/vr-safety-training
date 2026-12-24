@@ -189,7 +189,7 @@ namespace Jobsite.Runtime
                 for (var x = 0; x < w; x++)
                 {
                     var u = (x - w / 2f) / (w / 2f); var v = (y - h * 0.42f) / (h * 0.42f);
-                    var r = Mathf.Sqrt(u * u + (v < 0 ? v * v : v * v * 0.35f));   // round bottom, tapered top
+                    var r = Mathf.Sqrt(u * u + (v < 0 ? v * v : v * v * 0.55f));   // round bottom, tapered top (closed inside the texture)
                     var body = Mathf.Clamp01(1f - r);
                     var rim = Mathf.Clamp01(1f - Mathf.Abs(r - 0.85f) * 9f);
                     var hl = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(u, v), new Vector2(-0.35f, 0.25f)) * 4f);

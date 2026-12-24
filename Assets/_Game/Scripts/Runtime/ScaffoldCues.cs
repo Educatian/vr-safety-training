@@ -177,6 +177,7 @@ namespace Jobsite.Runtime
                 if (c == null || !c.IsHazard) continue;
                 var st = director.Session.GetState(c.Id);
                 if (st == HazardState.Latent) continue;
+                var good = st == HazardState.Controlled && !director.HeldForNow(c.Id);
                 if (!pins.TryGetValue(c.Id, out var r))
                 {
                     var b = c.PhotoBounds;
@@ -184,8 +185,8 @@ namespace Jobsite.Runtime
                     r = p.GetComponent<Renderer>();
                     pins[c.Id] = r;
                 }
-                ((SpriteRenderer)r).sprite = UiKit.Icon(st == HazardState.Controlled ? "check" : "warn");      // shape as well as colour
-                r.sharedMaterial.color = st == HazardState.Controlled ? new Color(0.3f, 0.95f, 0.4f)
+                ((SpriteRenderer)r).sprite = UiKit.Icon(good ? "check" : "warn");      // shape as well as colour
+                r.sharedMaterial.color = good ? new Color(0.3f, 0.95f, 0.4f)
                     : st == HazardState.Reported || st == HazardState.Stopped ? new Color(1f, 0.3f, 0.25f)
                     : st == HazardState.Incident ? new Color(0.5f, 0.05f, 0.05f) : new Color(1f, 0.7f, 0.15f);
             }

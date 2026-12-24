@@ -219,8 +219,9 @@ namespace Jobsite.Core
             if (level <= ControlLevel.Engineering)
             {
                 // Credit only once the control is actually in place (CompleteInstall), not when it is chosen.
+                // A stop already called keeps holding the crew while the kit is fetched (GDD 5.3: Stopped -> Controlled).
                 e.PendingControl = level;
-                e.State = HazardState.Installing;
+                if (e.State != HazardState.Stopped) e.State = HazardState.Installing;
                 return ControlOutcome.Installing;
             }
 
