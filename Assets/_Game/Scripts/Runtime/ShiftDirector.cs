@@ -987,7 +987,7 @@ namespace Jobsite.Runtime
             switch (task)
             {
                 case InstallTask.Midrail: HandsOn.BeginMidrail(goal, Attempt, Cancelled); break;
-                case InstallTask.Ladder: HandsOn.BeginLadder(goal, goal.Id.StartsWith("mon-") ? 2.9f : 3.66f, Attempt, Cancelled); break;
+                case InstallTask.Ladder: HandsOn.BeginLadder(goal, goal.Id.StartsWith("mon-") ? 2.9f : 4.27f, Attempt, Cancelled); break;
                 case InstallTask.Cover: HandsOn.BeginCover(goal, Attempt, Cancelled); break;
                 case InstallTask.Barricade: HandsOn.BeginBarricade(goal, Attempt, Cancelled); break;
                 case InstallTask.Gfci:

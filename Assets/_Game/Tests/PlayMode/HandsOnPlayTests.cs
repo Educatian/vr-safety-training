@@ -4,6 +4,8 @@ using Jobsite.Core;
 using Jobsite.Runtime;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -187,7 +189,13 @@ namespace Jobsite.PlayTests
             Assert.That(d.HandsOn.Current, Is.EqualTo(HandsOn.Mode.Ladder));
             d.HandsOn.SetLadder(20f, 0.9f); d.HandsOn.SimPrimary(); yield return null;
             Assert.That(d.HandsOn.Current, Is.EqualTo(HandsOn.Mode.Ladder));
-            d.HandsOn.SetLadder(40f, 0.9f); d.HandsOn.SimPrimary(); yield return null;
+            d.HandsOn.SetLadder(40f, 1.05f);
+            // The press that sets the ladder must not also take a photo (that spent time and hid the result).
+            var pad = InputSystem.AddDevice<Gamepad>(); var clock = d.Session.Clock;
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South)); yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState()); yield return null; InputSystem.RemoveDevice(pad);
+            Assert.That(d.Session.Clock - clock, Is.LessThan(ShiftDirector.PhotoSeconds - 1f), "one press, one action");
+            StringAssert.DoesNotContain("Nothing reportable", d.Notice);
             Assert.That(d.Session.GetState(ladder.Id), Is.EqualTo(HazardState.Controlled));
 
             var hole = C("wed-open-hole");

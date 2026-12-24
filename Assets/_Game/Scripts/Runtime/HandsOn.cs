@@ -23,6 +23,8 @@ namespace Jobsite.Runtime
         public enum Mode { None, Measure, Hold, Midrail, Ladder, Cover, Barricade, Inspect }
         public static HandsOn Instance { get; private set; }
         public static bool Active => Instance != null && Instance.mode != Mode.None;
+        // The key press that finishes or cancels a task belongs to the task: it must not also take a photo or open the tablet.
+        public static bool OwnsInput => Active || Instance != null && Instance.endedFrame == Time.frameCount;
         public static bool FreezeMove => Active && (Instance.mode == Mode.Midrail || Instance.mode == Mode.Ladder || Instance.mode == Mode.Inspect || Instance.mode == Mode.Cover && Instance.coverSet);
         public static bool FreezeLook => Active && (Instance.mode == Mode.Inspect || Instance.mode == Mode.Ladder);
 
@@ -33,7 +35,7 @@ namespace Jobsite.Runtime
         private Mode mode;
         private SiteCondition target;
         private Camera cam;
-        private int startFrame;
+        private int startFrame, endedFrame = -1;
         private Action<HandsOnResult> onAttempt;      // install / inspect: every judged attempt
         private Action onCancel;
         private Action<float, bool> onMeasured;
@@ -58,6 +60,7 @@ namespace Jobsite.Runtime
 
         public void End()
         {
+            if (mode != Mode.None) endedFrame = Time.frameCount;
             foreach (var g in spawned) if (g != null) Destroy(g);
             spawned.Clear(); cones.Clear(); hotspots.Clear();
             foreach (var r in lifted) if (r != null) r.enabled = true;
@@ -326,7 +329,7 @@ namespace Jobsite.Runtime
             if (ladderPanel != null) return;
             ladderPanel = new GameObject("LadderSetup", typeof(RectTransform), typeof(Image));
             ladderPanel.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)ladderPanel.transform; rt.anchorMin = new Vector2(0.47f, 0.3f); rt.anchorMax = new Vector2(0.81f, 0.86f);   // clear of the map and its clock rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var rt = (RectTransform)ladderPanel.transform; rt.anchorMin = new Vector2(0.47f, 0.3f); rt.anchorMax = new Vector2(0.81f, 0.86f); rt.offsetMin = rt.offsetMax = Vector2.zero;   // clear of the map and its clock
             ladderPanel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.08f, 0.88f);
             UiRect(ladderPanel.transform, "Ground", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.115f), new Color(.55f, .45f, .35f));
             UiRect(ladderPanel.transform, "Wall", new Vector2(0.78f, 0.1f), new Vector2(0.8f, 0.7f), new Color(.7f, .72f, .74f));

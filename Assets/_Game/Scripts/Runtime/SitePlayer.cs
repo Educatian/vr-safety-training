@@ -41,7 +41,7 @@ namespace Jobsite.Runtime
                 if (MobileControls.TakeMap()) FindFirstObjectByType<Minimap>()?.Toggle();
             }
             // A hands-on task owns E / F / Q and (when it freezes them) movement or the view; the player can still look/walk.
-            if (HandsOn.Active) { HandsOnControl(keys, mouse); return; }
+            if (HandsOn.OwnsInput) { HandsOnControl(keys, mouse); return; }
             // Controller: Start pause, Y/View tablet, B back, LB site map (GamepadSupport).
             if (Gamepad.current != null && !Typing)
             {
