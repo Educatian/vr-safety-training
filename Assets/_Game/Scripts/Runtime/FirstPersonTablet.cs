@@ -465,8 +465,13 @@ namespace Jobsite.Runtime
             frameBase = frame.anchoredPosition;
         }
 
+        // After a window resize the canvas follows a frame later than the camera; the page is fitted to the canvas.
+        private Vector2 fitCanvas;
+        private Vector2 CanvasSize => canvas != null ? ((RectTransform)canvas.transform).rect.size : Vector2.zero;
+
         private void ApplyView()
         {
+            fitCanvas = CanvasSize;
             fullApplied = FullView;
             if (FullView) FitFullView(); else FitPanel();
             // Full view: a lightly see-through panel so the site stays visible behind it (playtest feedback
@@ -570,7 +575,7 @@ namespace Jobsite.Runtime
         {
             if (model == null || director == null) return;
             if (director.Finished != wideApplied) { wideApplied = director.Finished; if (wideApplied && !DemoAutoplay.Active) FullView = true; ApplyView(); }
-            if (FullView != fullApplied || cam.pixelWidth != fitW || cam.pixelHeight != fitH) ApplyView();
+            if (FullView != fullApplied || cam.pixelWidth != fitW || cam.pixelHeight != fitH || CanvasSize != fitCanvas) ApplyView();
             var open = director.MenuOpen && !PauseMenu.Paused;
             raise = Application.isBatchMode ? (open ? 1f : 0f)          // headless captures: no mid-animation frames
                 : Mathf.MoveTowards(raise, open ? 1f : 0f, Time.unscaledDeltaTime / 0.28f);

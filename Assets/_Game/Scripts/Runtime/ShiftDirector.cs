@@ -165,7 +165,7 @@ namespace Jobsite.Runtime
             Session.Paused = MenuOpen;
             if (!MenuOpen) Frames.Add(Time.unscaledDeltaTime * 1000f);
             // Arcade: the 10-minute shift clock runs at ShiftLength / RealSeconds, so a round is 3 real minutes.
-            foreach (var ev in Session.Advance(Time.deltaTime * (ArcadeMode.Active ? ArcadeRules.TimeScale(ShiftLength) : 1f))) Handle(ev);
+            foreach (var ev in Session.Advance(Time.deltaTime * RoundScale)) Handle(ev);
             if (ArcadeMode.Active && !allFoundAnnounced && conditions.Where(c => c != null && c.IsHazard).All(c => Session.GetEvidence(c.Id).Detected))
             {
                 allFoundAnnounced = true;
@@ -674,7 +674,7 @@ namespace Jobsite.Runtime
                 LastKsa = (string.IsNullOrEmpty(selected.Cfr) ? spec.Energy + " energy" : selected.Cfr + ": " + selected.Threshold) + "\n" +
                           "Recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "correct" : "off") +
                           " · risk " + (ev.RiskDeviation == 0 ? "on the key" : "±" + ev.RiskDeviation) + "\n" +
-                          $"Spotted at {ev.DetectedAtSeconds / 60f:0.0} min of {ShiftLength / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
+                          $"Spotted at {ev.DetectedAtSeconds / RoundScale / 60f:0.0} min of {ShiftLength / RoundScale / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
                           (streakPaid ? $"\nStreak: three clean reports · +{XpRules.StreakBonus} XP, +1 hint token" : "");
                 CrewGestures.ReactNear(selected.transform.position, 12f, CrewGestures.Situation.Acknowledge, selected.PhotoBounds.center);
             }
@@ -1081,6 +1081,7 @@ namespace Jobsite.Runtime
         public ArcadeRules.Result ArcadeResult { get; private set; }
         public string ArcadeShareText { get; private set; } = "";
         // Real seconds: the shift clock divided by the arcade time scale.
+        private float RoundScale => ArcadeMode.Active ? ArcadeRules.TimeScale(ShiftLength) : 1f;      // a round's 3 minutes run as a whole shift
         public float ArcadeRealUsed => Session == null ? 0f : Mathf.Min(Session.Clock, ShiftLength) / ArcadeRules.TimeScale(ShiftLength);
         public float ArcadeRealLeft => Mathf.Max(0f, ArcadeRules.RealSeconds - ArcadeRealUsed);
         public bool ArcadeAllFound => allFoundAnnounced;
