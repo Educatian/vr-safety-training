@@ -114,6 +114,7 @@ namespace Jobsite.Runtime
             ShowingControl = true;
             if (unresolved != null) unresolved.SetActive(false);
             if (resolved != null) resolved.SetActive(true);
+            FridayYard.Follow(this);
             if (animate && resolved != null && isActiveAndEnabled) StartCoroutine(Snap(resolved.transform));
         }
 

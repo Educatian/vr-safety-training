@@ -73,6 +73,28 @@ namespace Jobsite.PlayTests
             Assert.That(hidden, Is.Empty, $"EP{ep}: no spot on foot from which these can be photographed");
         }
 
+        // A condition is photographed by its box. Whether it shows the hazard or the control, something of its own (or the plant it
+        // stands on) has to be in that box: Friday's boom, once folded back, left the learner photographing empty sky.
+        [UnityTest]
+        public IEnumerator WhatIsPhotographed_IsReallyThere_BeforeAndAfter([Values(1, 2, 3, 4, 5)] int ep)
+        {
+            yield return Shift(ep);
+            var d = Object.FindFirstObjectByType<ShiftDirector>(); var empty = new List<string>();
+            foreach (var control in new[] { false, true })
+            {
+                if (control) { foreach (var c in d.Conditions.Where(c => c.IsHazard)) c.ShowControl(); yield return null; Physics.SyncTransforms(); }
+                var solid = Object.FindObjectsByType<Renderer>(FindObjectsSortMode.None).Where(r => r.enabled && r.bounds.size.magnitude < 30f && !(r is ParticleSystemRenderer)).ToList();
+                foreach (var c in d.Conditions.Where(c => !control || c.IsHazard))     // look-alikes never change
+                {
+                    var mine = c.GetComponentsInChildren<Renderer>().Where(r => r.enabled).ToList();
+                    var inBox = solid.Count(r => r.bounds.Intersects(c.PhotoBounds)); var own = mine.Count(r => r.bounds.Intersects(c.PhotoBounds));
+                    if (own == 0) Debug.Log($"THERE ep{ep} {(control ? "after" : "before")} {c.Id}: own 0 of {mine.Count}, any {inBox}: {string.Join("/", solid.Where(r => r.bounds.Intersects(c.PhotoBounds)).Take(4).Select(r => r.name))}");
+                    if (inBox == 0) empty.Add(c.Id + (control ? " after" : " before"));
+                }
+            }
+            Assert.That(empty, Is.Empty, $"EP{ep}: nothing to see in the photo box");
+        }
+
         // Episode 3 is about the deck. It had no way up, and nothing to stop a walk off its edge. The roof of Episode 4 had its
         // guard beside the openings instead of around them. (The deck's one open hole is the hazard itself.)
         [UnityTest]

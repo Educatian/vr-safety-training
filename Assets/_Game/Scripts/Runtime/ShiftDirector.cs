@@ -599,7 +599,7 @@ namespace Jobsite.Runtime
             // Fully in frame and the longer side spans >= 30% of the view (tall, thin hazards included).
             // The box is a little bigger than the thing itself, so a sliver of it may leave the frame.
             const float slack = .06f;
-            return min.x >= -slack && min.y >= -slack && max.x <= 1 + slack && max.y <= 1 + slack && Mathf.Max(max.x - min.x, max.y - min.y) >= .3f;
+            return min.x >= -slack && min.y >= -slack && max.x <= 1 + slack && max.y <= 1 + slack && Mathf.Max(max.x - min.x, max.y - min.y) >= (target.PhotoRange > 0 ? .15f : .3f);     // overhead work is shot from further off
         }
 
         public void Report(EnergySource energy, int probability, int severity)
@@ -974,6 +974,7 @@ namespace Jobsite.Runtime
         public void SubmitCoaching(string text)
         {
             if (PendingCoaching == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write what you'd say first, or pick a line above."); return; }
             var id = PendingCoaching; PendingCoaching = null;
             var c = conditions.FirstOrDefault(x => x.Id == id);
             var r = CoachingRubric.Score(text);
