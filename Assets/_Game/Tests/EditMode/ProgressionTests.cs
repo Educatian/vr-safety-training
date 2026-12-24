@@ -9,6 +9,24 @@ namespace Jobsite.Tests
             CpArea.FallProtection, 4, 5, ControlLevel.Engineering);
 
         [Test]
+        public void APhotoThatCaughtNothing_TicksNothing()
+        {
+            var step = new MissionStep("Look at the cord", "photo", new[] { "mon-damaged-cord" }, null, "1926.405", Ksa.SInspect, "");
+            Assert.That(step.Matches("photo", "mon-damaged-cord", "invalid-frame"), Is.False);
+            Assert.That(step.Matches("photo", "mon-damaged-cord", "valid-frame"), Is.True);
+            var any = new MissionStep("Photograph something", "photo", null, null, "", Ksa.SInspect, "");
+            Assert.That(any.Matches("photo", "none", "empty"), Is.False);
+        }
+
+        [Test]
+        public void ARuleThatSaysTheSame_IsNotAWrongAnswer()
+        {
+            Assert.That(RuleText.SaysTheSame("Cover or guard holes; covers secured and marked HOLE.", "Covers secured against displacement and marked HOLE or COVER."), Is.True);
+            Assert.That(RuleText.SaysTheSame("Cover or guard holes; covers secured and marked HOLE.", "Midrails sit midway between the top rail and the deck."), Is.False);
+            Assert.That(RuleText.SaysTheSame("Keep spoil and equipment at least 2 ft from the edge.", "Trenches 4 ft or deeper need a ladder within 25 ft of travel."), Is.False);
+        }
+
+        [Test]
         public void FullCredit_ForFindTagRiskAndEngineeredFix()
         {
             var ev = new HazardEvidence { Detected = true, TagCorrect = true, RiskDeviation = 1, AppliedControl = ControlLevel.Engineering };

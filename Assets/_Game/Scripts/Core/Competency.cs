@@ -98,7 +98,7 @@ namespace Jobsite.Core
 
         // Standards the learner handled worst this shift (for "review these" feedback).
         public IEnumerable<(string cfr, float mean, int n)> ByStandard() =>
-            rows.Where(r => r.Cfr.Length > 0).GroupBy(r => r.Cfr)
+            rows.Where(r => r.Cfr.Length > 0).GroupBy(r => r.Cfr.Replace("29 CFR ", ""))   // steps and conditions cite the same rule two ways
                 .Select(g => (g.Key, g.Average(r => r.Score), g.Count())).OrderBy(t => t.Item2);
 
         // Scoring rules: numbers live in the ECD model (EvidenceModel / Resources/ecd.json).
@@ -132,8 +132,12 @@ namespace Jobsite.Core
         public MissionStep(string text, string kind, string[] targets, string detail, string cfr, Ksa ksa, string why)
         { Text = text; Kind = kind; Targets = targets ?? new string[0]; Detail = detail; Cfr = cfr; Ksa = ksa; Why = why; }
 
+        // A photo that caught nothing is logged with what the lens was near, but it is not an inspection: it must not tick a
+        // checklist line or a crew request, or the checklist would say which object is worth another look.
+        static bool Missed(string kind, string detail) => kind == "photo" && (detail == "invalid-frame" || detail == "empty");
+
         public bool Matches(string kind, string id, string detail) =>
-            kind == Kind && (Targets.Length == 0 || Targets.Contains(id)) &&
+            !Missed(kind, detail) && kind == Kind && (Targets.Length == 0 || Targets.Contains(id)) &&
             (string.IsNullOrEmpty(Detail) || (detail ?? "").Contains(Detail));
     }
 

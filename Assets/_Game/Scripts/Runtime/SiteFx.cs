@@ -16,7 +16,7 @@ namespace Jobsite.Runtime
 
         Canvas canvas;
         Image flash;
-        Text toast; RectTransform toastCard; float toastFrom;
+        Text toast; RectTransform toastCard; float toastFrom; bool fullPage; ShiftDirector pageOwner;
         Image rim; Color rimColor; float rimLevel, trauma;
         RectTransform stopBand; CanvasGroup stopFade; Text stopSub; float stopFrom = -9f;
         RectTransform finder;
@@ -81,7 +81,7 @@ namespace Jobsite.Runtime
         // ---- API ----------------------------------------------------------------------------------------------------
         public static void Viewfinder(bool photographable) => I.finderOn = photographable;
 
-        public static void Toast(string text) { var i = I; i.toast.text = text; i.toastFrom = Time.unscaledTime; i.toastUntil = Time.unscaledTime + 2.6f; LastToast = text; }
+        public static void Toast(string text) { var i = I; var d = FindFirstObjectByType<ShiftDirector>(); i.pageOwner = d; i.fullPage = d != null && d.MenuOpen && FirstPersonTablet.FullView; i.toast.text = text; i.toastFrom = Time.unscaledTime; i.toastUntil = Time.unscaledTime + 2.6f; LastToast = text; }
 
         public static void Flash(Color c, float seconds) { var i = I; i.flashColor = c; i.flashDur = seconds; i.flashUntil = Time.unscaledTime + seconds; }
 
@@ -105,6 +105,8 @@ namespace Jobsite.Runtime
         public static void Shake(Transform view, float amplitude, float seconds) => Impact(amplitude > .03f ? Tier.Large : Tier.Medium, view, null);
 
         // The strongest call in the game gets the strongest picture: a band across the view while the whistle blows.
+        // Short: Ray's answer card is already up behind it, and a slow fade ran across the words.
+        const float StopFor = 1.05f;
         public static void StopWork(string what) { var i = I; i.stopFrom = Time.unscaledTime; i.stopSub.text = "Crew stands down · " + what; LastToast = "STOP WORK · crew stands down"; }
 
         void BuildStop(Transform parent)
@@ -193,15 +195,18 @@ namespace Jobsite.Runtime
             // toast
             var now = Time.unscaledTime; var ta = Mathf.Clamp01((toastUntil - now) / .3f);
             toastCard.gameObject.SetActive(ta > 0f);
+            // Over a full-view page the usual spot is the page's own title, so the toast goes below the page, right of the captions.
+            if (fullPage && (pageOwner == null || !pageOwner.MenuOpen)) fullPage = false;
+            toastCard.anchorMin = toastCard.anchorMax = fullPage ? new Vector2(.74f, .07f) : new Vector2(.5f, .86f);
             if (ta > 0f)
             {
                 var inn = UiKit.Back((now - toastFrom) / .28f); toastCard.GetComponent<CanvasGroup>().alpha = Mathf.Min(ta, Mathf.Clamp01((now - toastFrom) / .15f));
                 toastCard.localScale = Vector3.one * (GameSettings.ReduceMotion ? 1f : Mathf.LerpUnclamped(.85f, 1f, inn));
             }
             // stop-work band: opens fast, holds, closes
-            var st = now - stopFrom; var showStop = st >= 0f && st < 1.9f;
+            var st = now - stopFrom; var showStop = st >= 0f && st < StopFor;
             if (stopBand.gameObject.activeSelf != showStop) stopBand.gameObject.SetActive(showStop);
-            if (showStop) { stopFade.alpha = Mathf.Clamp01((1.9f - st) / .35f); stopBand.localScale = new Vector3(1f, GameSettings.ReduceMotion ? 1f : UiKit.Out(st / .16f), 1f); }
+            if (showStop) { stopFade.alpha = Mathf.Clamp01((StopFor - st) / .2f); stopBand.localScale = new Vector3(1f, GameSettings.ReduceMotion ? 1f : UiKit.Out(st / .16f), 1f); }
             // edge glow
             rimLevel = Mathf.MoveTowards(rimLevel, 0f, Time.unscaledDeltaTime * .9f); rim.color = UiKit.A(rimColor, rimLevel); rim.enabled = rimLevel > .005f;
             // viewfinder: brackets close in when a photographable condition is centred

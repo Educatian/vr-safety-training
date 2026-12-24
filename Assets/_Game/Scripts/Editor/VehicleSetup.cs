@@ -136,7 +136,7 @@ namespace Jobsite.Editor
             line.material = new Material(Shader.Find("Universal Render Pipeline/Unlit")) { color = new Color(0.15f, 0.15f, 0.15f) };
             var rig = root.AddComponent<CraneRig>();
             rig.Configure(new Transform[0], Find("House"), Find("Boom"), new[] { tele }, tip, hook, line);
-            var bounds = model.GetComponentsInChildren<Renderer>().Select(r => r.bounds).Aggregate((a, b) => { a.Encapsulate(b); return a; });
+            var bounds = CraneRig.CarrierBounds(root.transform, Find("House"), hook);
             var col = new GameObject("CarrierCollider"); col.transform.SetParent(root.transform, false);
             col.transform.position = new Vector3(bounds.center.x, bounds.min.y + 1.2f, bounds.center.z);
             col.AddComponent<BoxCollider>().size = new Vector3(bounds.size.x * 0.8f, 2.4f, bounds.size.z * 0.8f);

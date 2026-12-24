@@ -35,7 +35,7 @@ namespace Jobsite.Editor
             for (var x = 30f; x <= 50f; x += 2.5f) SliceKit.Model(SliceKit.After(boom), "TR-3D/SM_TrafficCone28in.fbx", new Vector3(x, 0f, LineZ - 3.05f), 0f);
 
             // Ready-mix truck backing to the pump hopper with a laborer walking behind it; resolved: a spotter.
-            SliceKit.LowCollider(SliceKit.Model(root, "TR-3D/SM_MixerTruck.fbx", new Vector3(51f, 0f, 66f), 0f), 2.4f);   // rear toward the pump hopper
+            SliceKit.LowCollider(SliceKit.Model(root, "TR-3D/SM_MixerTruck.fbx", new Vector3(51f, 0f, 66f), 180f), 2.4f);   // rear toward the pump hopper
             var backing = SliceKit.Condition(root, "fri-backing-mixer", "Laborer behind a backing mixer, no spotter", true,
                 new Vector3(46.2f, 1f, 66f), new Vector3(2.4f, 2f, 5f),
                 EnergySource.Motion, CpArea.StruckBy, 4, 5, ControlLevel.Administrative, 400f, false,

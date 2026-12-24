@@ -30,6 +30,43 @@ namespace Jobsite.PlayTests
             Assert.That(player, Is.Not.Null);
         }
 
+        // Playtest 2026-12-23: an incident while the kit was on its way left the install pending for good, and every
+        // later control was refused with "Finish your current installation first."
+        [UnityTest]
+        public IEnumerator IncidentWhileFetchingTheKit_FreesTheNextControl()
+        {
+            director.Begin();
+            yield return null;
+            Photograph("mon-trailer-ladder", 3.5f, Vector3.right);
+            director.Report(EnergySource.Gravity, 3, 4);
+            director.Control(ControlLevel.Engineering);
+            director.ChooseKit(director.KitCorrect);
+            director.PickUpKit();
+            Assert.That(director.Carrying, Is.True, director.Notice);
+            var spend = typeof(ShiftDirector).GetMethod("SpendShiftTime", System.Reflection.BindingFlags.NonPublic | System.Reflection.BindingFlags.Instance);
+            for (var i = 0; i < 60 && director.Session.GetState("mon-trailer-ladder") != HazardState.Incident; i++) spend.Invoke(director, new object[] { 10f });
+            Assert.That(director.Session.GetState("mon-trailer-ladder"), Is.EqualTo(HazardState.Incident));
+            Assert.That(director.PendingInstall, Is.Null, "the job is over once the incident happened");
+            Assert.That(director.Carrying, Is.False);
+            Assert.That(director.KitOptions, Is.Null);
+        }
+
+        // Playtest 2026-12-23: water, rest and shade is the best control for heat, but the board kept it as "held for now" and
+        // the cooler stayed empty.
+        [UnityTest]
+        public IEnumerator WaterRestShade_CountsAsFixedAndStocksTheStation()
+        {
+            director.Begin();
+            yield return null;
+            var water = director.Conditions.First(c => c.Id == "mon-empty-water"); var fixedBefore = director.FixedCount;
+            Photograph("mon-empty-water", 3.2f, Vector3.back);
+            director.Report(EnergySource.Temperature, 4, 3);
+            director.Control(ControlLevel.Administrative);
+            Assert.That(director.HeldForNow("mon-empty-water"), Is.False);
+            Assert.That(director.FixedCount, Is.EqualTo(fixedBefore + 1));
+            Assert.That(water.transform.Find("Resolved").gameObject.activeInHierarchy, Is.True);
+        }
+
         [UnityTest]
         public IEnumerator MondayLoop_ReportsControlsAndDebriefs()
         {

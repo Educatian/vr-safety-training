@@ -23,6 +23,8 @@ namespace Jobsite.Runtime
         public enum Mode { None, Measure, Hold, Midrail, Ladder, Cover, Barricade, Inspect }
         public static HandsOn Instance { get; private set; }
         public static bool Active => Instance != null && Instance.mode != Mode.None;
+        // The key press that finishes or cancels a task belongs to the task: it must not also take a photo or open the tablet.
+        public static bool OwnsInput => Active || Instance != null && Instance.endedFrame == Time.frameCount;
         public static bool FreezeMove => Active && (Instance.mode == Mode.Midrail || Instance.mode == Mode.Ladder || Instance.mode == Mode.Inspect || Instance.mode == Mode.Cover && Instance.coverSet);
         public static bool FreezeLook => Active && (Instance.mode == Mode.Inspect || Instance.mode == Mode.Ladder);
 
@@ -33,13 +35,14 @@ namespace Jobsite.Runtime
         private Mode mode;
         private SiteCondition target;
         private Camera cam;
-        private int startFrame;
+        private int startFrame, endedFrame = -1;
         private Action<HandsOnResult> onAttempt;      // install / inspect: every judged attempt
         private Action onCancel;
         private Action<float, bool> onMeasured;
         private Action onHeld;
         private readonly List<GameObject> spawned = new List<GameObject>();
         private Material yellow, orange, dark, wood, white;
+        private readonly List<Renderer> lifted = new List<Renderer>();      // the thing now in the hands is not also on the ground
 
         // ---------- lifecycle ----------
         private void Awake() { Instance = this; }
@@ -57,8 +60,11 @@ namespace Jobsite.Runtime
 
         public void End()
         {
+            if (mode != Mode.None) endedFrame = Time.frameCount;
             foreach (var g in spawned) if (g != null) Destroy(g);
             spawned.Clear(); cones.Clear(); hotspots.Clear();
+            foreach (var r in lifted) if (r != null) r.enabled = true;
+            lifted.Clear();
             if (line != null) line.enabled = false;
             if (panel != null) panel.SetActive(false);
             if (ladderPanel != null) ladderPanel.SetActive(false);
@@ -139,10 +145,13 @@ namespace Jobsite.Runtime
             return hit;
         }
 
+        // The learner's own hands, tablet and tools sit right in front of the eye: never what is being pointed at.
+        private bool Mine(Transform t) => Cam != null && t.IsChildOf(Cam.transform.root);
+
         private void CollectNearby(Bounds area)
         {
             area.Expand(6f);
-            nearby = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => area.Intersects(r.bounds) && r.bounds.size.magnitude < 30f).Cast<Renderer>().ToList();
+            nearby = FindObjectsByType<MeshRenderer>(FindObjectsSortMode.None).Where(r => area.Intersects(r.bounds) && r.bounds.size.magnitude < 30f && !Mine(r.transform)).Cast<Renderer>().ToList();
         }
 
         // ---------- update ----------
@@ -191,7 +200,8 @@ namespace Jobsite.Runtime
                 Readout = HandsOnRules.FeetInches(Vector3.Distance(pointA.Value, p));
                 SetHint($"LASER MEASURE · {Readout} · aim at the other end, E to read · Q cancel");
             }
-            if (!Primary() || !aimed) return;
+            if (!Primary()) return;
+            if (!aimed) { SetHint("LASER MEASURE · no reading: nothing solid there. Aim at an edge · Q cancel"); return; }
             if (!pointA.HasValue)
             {
                 pointA = p; markA.position = p; markA.gameObject.SetActive(true); AudioDirector.Play("click");
@@ -220,6 +230,18 @@ namespace Jobsite.Runtime
             markB = Marker("HoldPoint", yellowMat());
         }
 
+        // People have no solid body to hit: aimed at the saw operator, the crosshair point landed on the ground far behind them and
+        // the monitor kept asking to come closer. Looking into the condition from within reach is on target.
+        const float HoldReach = 3.5f;
+        public bool OnTarget { get; private set; }
+        private bool ThroughTarget(out Vector3 p)
+        {
+            var ray = Cam.ViewportPointToRay(new Vector3(.5f, .5f)); var b = target.PhotoBounds;
+            var d = 0f; var into = b.Contains(ray.origin) || b.IntersectRay(ray, out d);
+            d = Mathf.Max(d, 0f); p = ray.GetPoint(d + .3f);
+            return into && d <= HoldReach && !Physics.Raycast(ray, d, ~0, QueryTriggerInteraction.Ignore);   // not through a wall
+        }
+
         // Test hook: the hold completes this frame (the player held long enough on target).
         public void SimHoldComplete() { if (mode == Mode.Hold) progress = 1f; }
 
@@ -227,14 +249,16 @@ namespace Jobsite.Runtime
         {
             var aimed = Aim(out var p);
             var b = target.PhotoBounds; b.Expand(1.2f);
-            var onTarget = aimed && b.Contains(p) && (aimOverride.HasValue || Cam != null && Vector3.Distance(Cam.transform.position, p) <= 3.5f);
+            var onTarget = aimed && b.Contains(p) && (aimOverride.HasValue || Cam != null && Vector3.Distance(Cam.transform.position, p) <= HoldReach);
+            if (!onTarget && !aimOverride.HasValue && Cam != null && ThroughTarget(out var q)) { onTarget = aimed = true; p = q; }
+            OnTarget = onTarget;
             markB.gameObject.SetActive(aimed); if (aimed) markB.position = p;
             if (MobileControls.TakeAct() && onTarget) progress += 0.34f;
             if (onTarget && PrimaryHeld()) progress += Time.deltaTime / holdSeconds;
             else if (!onTarget) progress = Mathf.Max(0f, progress - Time.deltaTime);
-            bar.fillAmount = Mathf.Clamp01(progress);
+            bar.rectTransform.anchorMax = new Vector2(Mathf.Clamp01(progress), 1f);   // width, not Image fill: fill needs a sprite
             bar.transform.parent.gameObject.SetActive(true);
-            SetHint(onTarget ? $"{holdVerb.ToUpperInvariant()} · holding… {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100)}%" : $"{holdVerb.ToUpperInvariant()} · move closer and aim at the condition · Q cancel");
+            SetHint(onTarget ? $"{holdVerb.ToUpperInvariant()} · hold {(MobileControls.Active ? "ACT" : "E")} · {Mathf.RoundToInt(Mathf.Clamp01(progress) * 100)}% · Q cancel" : $"{holdVerb.ToUpperInvariant()} · move closer and aim at the condition · Q cancel");
             if (progress < 1f) return;
             var cb = onHeld;
             AudioDirector.Play("click");
@@ -295,7 +319,7 @@ namespace Jobsite.Runtime
             if (Mathf.Abs(a) > 0.05f) extIn = Mathf.Clamp(extIn + a * 14f * Time.deltaTime, 0f, 60f);
             if (Mathf.Abs(a2) > 0.05f) runM = Mathf.Clamp(runM + a2 * 0.5f * Time.deltaTime, 0.15f, 2.5f);
             DrawLadder();
-            SetHint($"LADDER SETUP · {Readout} · W/S extension · A/D base · E set · Q cancel" + Last());
+            SetHint("LADDER SETUP · W/S extension · A/D base · E set · Q cancel" + Last());
             if (!Primary()) return;
             Judge(HandsOnRules.Ladder(extIn, riseM, runM));
         }
@@ -305,7 +329,7 @@ namespace Jobsite.Runtime
             if (ladderPanel != null) return;
             ladderPanel = new GameObject("LadderSetup", typeof(RectTransform), typeof(Image));
             ladderPanel.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)ladderPanel.transform; rt.anchorMin = new Vector2(0.62f, 0.3f); rt.anchorMax = new Vector2(0.96f, 0.86f); rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var rt = (RectTransform)ladderPanel.transform; rt.anchorMin = new Vector2(0.47f, 0.3f); rt.anchorMax = new Vector2(0.81f, 0.86f); rt.offsetMin = rt.offsetMax = Vector2.zero;   // clear of the map and its clock
             ladderPanel.GetComponent<Image>().color = new Color(0.05f, 0.07f, 0.08f, 0.88f);
             UiRect(ladderPanel.transform, "Ground", new Vector2(0.05f, 0.1f), new Vector2(0.95f, 0.115f), new Color(.55f, .45f, .35f));
             UiRect(ladderPanel.transform, "Wall", new Vector2(0.78f, 0.1f), new Vector2(0.8f, 0.7f), new Color(.7f, .72f, .74f));
@@ -452,10 +476,23 @@ namespace Jobsite.Runtime
         {
             var root = new GameObject("BarricadeCone").transform; spawned.Add(root.gameObject);
             root.position = at;
+            cones.Add(root);
+            if (SiteCone(root)) return;
             var cone = Mesh("Cone", root, PrimitiveType.Cylinder, new Vector3(0, 0.36f, 0), new Vector3(0.22f, 0.34f, 0.22f), orangeMat());
             Mesh("ConeBand", root, PrimitiveType.Cylinder, new Vector3(0, 0.46f, 0), new Vector3(0.2f, 0.05f, 0.2f), whiteMat());
             Mesh("ConeBase", root, PrimitiveType.Cube, new Vector3(0, 0.02f, 0), new Vector3(0.4f, 0.04f, 0.4f), darkMat());
-            cones.Add(root);
+        }
+
+        // The same traffic cone the site uses elsewhere (the finished barricade is made of them).
+        private bool SiteCone(Transform root)
+        {
+            var model = target == null || target.transform.Find("Resolved") == null ? null
+                : target.transform.Find("Resolved").Cast<Transform>().FirstOrDefault(t => t.name.StartsWith("SM_TrafficCone"));
+            if (model == null) return false;
+            var copy = Instantiate(model.gameObject, root); copy.name = "Cone"; copy.SetActive(true);
+            copy.transform.localPosition = Vector3.zero; copy.transform.rotation = model.rotation;
+            foreach (var c in copy.GetComponentsInChildren<Collider>(true)) Destroy(c);
+            return true;
         }
 
         private void UpdateBarricade()
@@ -487,6 +524,8 @@ namespace Jobsite.Runtime
             item = new GameObject("InspectItem").transform; spawned.Add(item.gameObject);
             if (Cam != null) { item.SetParent(Cam.transform, false); item.localPosition = new Vector3(0f, -0.02f, 0.55f); }
             if (what == InspectItem.Sling) BuildSling(defective); else BuildCord(defective);
+            if (what == InspectItem.Sling && t != null)
+                foreach (var r in t.GetComponentsInChildren<Renderer>().Where(r => r.enabled && r.GetComponentInParent<CrewGestures>() == null)) { r.enabled = false; lifted.Add(r); }
             item.localRotation = Quaternion.Euler(20f, 160f, 0f);
         }
 
@@ -521,7 +560,7 @@ namespace Jobsite.Runtime
             {
                 var hit = HotspotAtCentre();
                 if (hit == 1) { found = true; SetHint("Defect marked."); AudioDirector.Play("click"); FinishInspect(false); return; }
-                falseMarks++; last = "Nothing wrong there.";
+                falseMarks++; last = "Nothing marked at the centre. Keep turning it.";
             }
             if (Done()) FinishInspect(true);
         }
@@ -585,30 +624,15 @@ namespace Jobsite.Runtime
 
         private void BuildSling(bool defective)
         {
-            const int n = 18;
-            var strap = Unlit(new Color(.95f, .78f, .15f));
-            var bad = defective ? 7 : -1;
-            for (var i = 0; i < n; i++)
+            const float ax = 0.17f, az = 0.07f; const int spots = 18;
+            SlingKit.Build(item, ax, az, 0.05f, 0.007f, false, defective ? 150f : -1f);
+            for (var i = 0; i < spots; i++)
             {
-                var a0 = i * Mathf.PI * 2f / n; var a1 = (i + 1) * Mathf.PI * 2f / n;
-                var p0 = new Vector3(Mathf.Cos(a0) * 0.2f, 0, Mathf.Sin(a0) * 0.08f);
-                var p1 = new Vector3(Mathf.Cos(a1) * 0.2f, 0, Mathf.Sin(a1) * 0.08f);
-                var mid = (p0 + p1) / 2f; var dir = p1 - p0;
-                var outward = new Vector3(mid.x / 0.2f, 0, mid.z / 0.08f).normalized;
-                var seg = Mesh(i == bad ? "StrapCut" : "Strap", item, PrimitiveType.Cube, mid, new Vector3(dir.magnitude * 1.05f, 0.05f, 0.006f), strap);
-                seg.localRotation = Quaternion.LookRotation(outward, Vector3.up);   // length along the loop, thickness outward
-                if (i == bad)
-                {
-                    // Cut through the webbing: red warning core yarn exposed, edges frayed.
-                    var core = Mesh("RedCore", item, PrimitiveType.Cube, mid + outward * 0.006f, new Vector3(dir.magnitude * 0.5f, 0.018f, 0.004f), Unlit(new Color(.85f, .1f, .08f)));
-                    core.localRotation = seg.localRotation;
-                    var fray = Mesh("Fray", item, PrimitiveType.Cube, mid + outward * 0.004f + Vector3.up * 0.026f, new Vector3(dir.magnitude * 0.7f, 0.012f, 0.008f), Unlit(new Color(.98f, .9f, .6f)));
-                    fray.localRotation = seg.localRotation * Quaternion.Euler(0, 0, 9);
-                    hotspots.Add((mid + outward * 0.008f, outward, true));
-                }
-                else if (i % 5 == 1) hotspots.Add((mid + outward * 0.006f, outward, false));
+                var bad = defective && i == 7; if (!bad && i % 5 != 1) continue;
+                var a = (i + .5f) * Mathf.PI * 2f / spots;      // i = 7 is the cut, 150 degrees
+                var outward = new Vector3(Mathf.Cos(a) / ax, 0, Mathf.Sin(a) / az).normalized;
+                hotspots.Add((new Vector3(Mathf.Cos(a) * ax, 0, Mathf.Sin(a) * az) + outward * 0.006f, outward, bad));
             }
-            Mesh("Tag", item, PrimitiveType.Cube, new Vector3(0.21f, 0f, 0f), new Vector3(0.012f, 0.05f, 0.035f), Unlit(new Color(.2f, .45f, .85f)));
         }
 
         // ---------- judging (install / inspect attempts) ----------
@@ -638,13 +662,13 @@ namespace Jobsite.Runtime
             var sc = go.GetComponent<CanvasScaler>(); sc.uiScaleMode = CanvasScaler.ScaleMode.ScaleWithScreenSize; sc.referenceResolution = new Vector2(1920, 1080) / GameSettings.TextScale; sc.matchWidthOrHeight = 1;
             panel = new GameObject("HandsOnPanel", typeof(RectTransform), typeof(Image));
             panel.transform.SetParent(canvas.transform, false);
-            var rt = (RectTransform)panel.transform; rt.anchorMin = new Vector2(0.2f, 0.06f); rt.anchorMax = new Vector2(0.8f, 0.2f); rt.offsetMin = rt.offsetMax = Vector2.zero;
+            var rt = (RectTransform)panel.transform; rt.anchorMin = new Vector2(0.2f, 0.13f); rt.anchorMax = new Vector2(0.8f, 0.27f); rt.offsetMin = rt.offsetMax = Vector2.zero;
             panel.GetComponent<Image>().color = new Color(0.04f, 0.05f, 0.06f, 0.82f);
             hint = UiText(panel.transform, "", 26, new Vector2(0.03f, 0.1f), new Vector2(0.97f, 0.95f));
             hint.alignment = TextAnchor.MiddleCenter;
             var barBg = UiRect(panel.transform, "HoldBarBg", new Vector2(0.2f, 0.04f), new Vector2(0.8f, 0.12f), new Color(1, 1, 1, .15f));
             bar = UiRect(barBg, "HoldBar", Vector2.zero, Vector2.one, new Color(1f, .78f, .1f)).GetComponent<Image>();
-            bar.type = Image.Type.Filled; bar.fillMethod = Image.FillMethod.Horizontal; bar.fillAmount = 0f;
+            bar.rectTransform.anchorMax = new Vector2(0f, 1f);
             barBg.gameObject.SetActive(false);
         }
 

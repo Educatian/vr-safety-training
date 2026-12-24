@@ -37,6 +37,9 @@ namespace Jobsite.Tests
             Assert.That(bare.Reason, Is.False);
             StringAssert.Contains("name the hazard", bare.Tip);
             Assert.That(SpeakUpRubric.Classify("The trench is not safe, no one goes in until it's fixed.", "Trench").Reason, Is.True, "hazard name counts as a reason");
+            // Typed in the 2026-12-23 playtest and told to "name what could happen".
+            var played = SpeakUpRubric.Classify("No. The wall can bury him in seconds. He stays out until the box is in, and I will help get it here.", "Worker in unshored 6 ft trench");
+            Assert.That(played.Reason && played.Offer && played.Hold, Is.True, played.Flags);
             Assert.That(best.Flags, Does.Contain("hold=1"));
         }
     }

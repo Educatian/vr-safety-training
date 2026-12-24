@@ -4,6 +4,8 @@ using Jobsite.Core;
 using Jobsite.Runtime;
 using NUnit.Framework;
 using UnityEngine;
+using UnityEngine.InputSystem;
+using UnityEngine.InputSystem.LowLevel;
 using UnityEngine.SceneManagement;
 using UnityEngine.TestTools;
 
@@ -97,6 +99,27 @@ namespace Jobsite.PlayTests
             Assert.That(HandsOn.Active, Is.False);
         }
 
+        // Playtest 2026-12-23: standing 2 m from the saw with the crosshair on the operator, the monitor kept asking to come closer.
+        [UnityTest]
+        public IEnumerator DustMonitor_AimedAtTheOperator_IsOnTarget()
+        {
+            yield return Load(2);
+            var d = D; d.Begin(); yield return null;
+            var saw = C("tue-dry-cutting"); var player = Object.FindFirstObjectByType<SitePlayer>();
+            player.GetComponent<CharacterController>().enabled = false; player.enabled = false;
+            player.transform.position = new Vector3(53.9f, .1f, 14.3f); Physics.SyncTransforms();
+            d.HandsOn.BeginHold(saw, "Dust monitor", "dust", 1f, () => { }, () => { });
+            var h = d.HandsOn; var off = new System.Collections.Generic.List<string>();
+            foreach (var (what, at) in new[] { ("operator", new Vector3(55.4f, 1.1f, 15f)), ("feet", new Vector3(55.3f, .05f, 14.8f)), ("blade", new Vector3(55.9f, .6f, 15f)) })
+            {
+                player.View.transform.rotation = Quaternion.LookRotation(at - player.View.transform.position);
+                yield return null; yield return null;
+                if (!h.OnTarget) off.Add(what);
+            }
+            h.End();
+            Assert.That(off, Is.Empty, "2 m away and looking right at it");
+        }
+
         [UnityTest]
         public IEnumerator Cord_Inspection_FindTheDamage()
         {
@@ -129,7 +152,9 @@ namespace Jobsite.PlayTests
             yield return StartInstall(c);
             Assert.That(d.HandsOn.Current, Is.EqualTo(HandsOn.Mode.Barricade));
             var h = d.HandsOn; var ctr = h.SwingCenter; var r = h.SwingRadius;
+            foreach (Transform cone in c.transform.Find("Resolved")) Assert.That(cone.position.x, Is.LessThan(65.3f), "no cone hangs over the open trench");
             for (var i = 0; i < 3; i++) h.PlaceCone(ctr + new Vector3(Mathf.Cos(i * 2f) * r * 0.5f, 0, Mathf.Sin(i * 2f) * r * 0.5f));
+            Assert.That(GameObject.Find("BarricadeCone").GetComponentsInChildren<MeshFilter>().Any(m => m.sharedMesh.name.Contains("Cylinder")), Is.False, "the site's own traffic cone");
             h.SimDone(); yield return null;
             Assert.That(h.Current, Is.EqualTo(HandsOn.Mode.Barricade), "a bad ring can be fixed");
             Assert.That(d.Session.GetState(c.Id), Is.Not.EqualTo(HazardState.Controlled));
@@ -164,7 +189,13 @@ namespace Jobsite.PlayTests
             Assert.That(d.HandsOn.Current, Is.EqualTo(HandsOn.Mode.Ladder));
             d.HandsOn.SetLadder(20f, 0.9f); d.HandsOn.SimPrimary(); yield return null;
             Assert.That(d.HandsOn.Current, Is.EqualTo(HandsOn.Mode.Ladder));
-            d.HandsOn.SetLadder(40f, 0.9f); d.HandsOn.SimPrimary(); yield return null;
+            d.HandsOn.SetLadder(40f, 1.05f);
+            // The press that sets the ladder must not also take a photo (that spent time and hid the result).
+            var pad = InputSystem.AddDevice<Gamepad>(); var clock = d.Session.Clock;
+            InputSystem.QueueStateEvent(pad, new GamepadState().WithButton(GamepadButton.South)); yield return null;
+            InputSystem.QueueStateEvent(pad, new GamepadState()); yield return null; InputSystem.RemoveDevice(pad);
+            Assert.That(d.Session.Clock - clock, Is.LessThan(ShiftDirector.PhotoSeconds - 1f), "one press, one action");
+            StringAssert.DoesNotContain("Nothing reportable", d.Notice);
             Assert.That(d.Session.GetState(ladder.Id), Is.EqualTo(HazardState.Controlled));
 
             var hole = C("wed-open-hole");

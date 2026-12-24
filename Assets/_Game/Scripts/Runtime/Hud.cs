@@ -14,10 +14,11 @@ namespace Jobsite.Runtime
         private ShiftDirector director;
         private SitePlayer player;
         private Image dot;
+        private Minimap map;
         private Text prompt;
 
         private RectTransform now, status, clock, aim, hints;
-        private Text nowText, nowSub, clockText, fixedText, openText, incidentText, aimKey;
+        private Text nowText, nowSub, clockText, fixedText, openText, incidentText, incidentLabel, aimKey;
         private UiBar nowBar, clockBar;
         private CanvasGroup nowFade;
         private string shownNow = "";
@@ -47,7 +48,7 @@ namespace Jobsite.Runtime
 
             // Top left: the one thing to do next.
             now = UiKit.Card(root, "Now", new Vector2(0, 1), new Vector2(0, 1), UiKit.A(UiKit.Surface, .88f), 14f);
-            now.pivot = new Vector2(0, 1); now.anchoredPosition = new Vector2(28, -26); now.sizeDelta = new Vector2(500, 132); now.GetComponent<Image>().raycastTarget = false;
+            now.pivot = new Vector2(0, 1); now.anchoredPosition = new Vector2(28, -26); now.sizeDelta = new Vector2(GameSettings.TextScale > 1.1f ? 420 : 500, 132); now.GetComponent<Image>().raycastTarget = false;
             nowFade = now.gameObject.AddComponent<CanvasGroup>();
             var edge = UiKit.Box(now, "Marker", new Vector2(0, 0), new Vector2(0, 1), UiKit.Accent, 3f); edge.pivot = new Vector2(0, .5f); edge.sizeDelta = new Vector2(6, -28); edge.anchoredPosition = new Vector2(12, 0);
             nowSub = UiKit.Label(now, "NOW", 21, UiKit.Accent, new Vector2(0, 1), Vector2.one, TextAnchor.UpperLeft, true); nowSub.rectTransform.offsetMin = new Vector2(32, -40); nowSub.rectTransform.offsetMax = new Vector2(-16, -13);
@@ -57,7 +58,7 @@ namespace Jobsite.Runtime
             // Top centre: what the learner has fixed, what is still open, and what went wrong.
             status = UiKit.Strip(root, "Status", new Vector2(.5f, 1), new Vector2(.5f, 1), new Vector2(0, -26), 26, new RectOffset(24, 24, 10, 11));
             UiKit.Skin(status.gameObject.AddComponent<Image>(), UiKit.A(UiKit.Surface, .88f), 14f).raycastTarget = false; UiKit.Dress(status, 14f);
-            fixedText = Count("check", UiKit.Good, "fixed"); openText = Count("warn", UiKit.Accent, "open"); incidentText = Count("stop", UiKit.Bad, "incidents");
+            fixedText = Count("check", UiKit.Good, "fixed"); openText = Count("warn", UiKit.Accent, "open"); incidentText = Count("stop", UiKit.Bad, "incidents"); incidentLabel = incidentText.transform.parent.GetChild(2).GetComponent<Text>();
 
             // Under the map: how much of the shift is left.
             clock = UiKit.Rect(root, "Clock", Vector2.one, Vector2.one); clock.pivot = Vector2.one; clock.sizeDelta = new Vector2(300, 46); clock.anchoredPosition = new Vector2(-24, -350);
@@ -101,6 +102,7 @@ namespace Jobsite.Runtime
                 var total = Enum.GetValues(typeof(CheckInStation.Kind)).Length;
                 return ("GATE", d.CheckedIn.Contains(CheckInStation.Kind.SignIn) ? "Take your hard hat, vest, glasses and gloves" : "Sign in at the board", d.CheckedIn.Count / (float)total);
             }
+            if (d.Carrying && HandsOn.Active) return ("INSTALL", "Put the control in place", -1);
             if (d.Carrying) return ("INSTALL", "Carry the kit to the hazard and set it down", -1);
             if (d.PendingInstall != null) return ("INSTALL", d.KitOptions != null && d.ChosenKit < 0 ? "Choose which control goes in on the tablet" : "Collect the kit at the supply rack", -1);
             if (d.Mission != null && d.Mission.Next != null) return ($"CHECKLIST  {d.Mission.Completed}/{d.Mission.Mission.Steps.Count}", d.Mission.Next.Text, d.Mission.Completed / (float)d.Mission.Mission.Steps.Count);
@@ -121,9 +123,12 @@ namespace Jobsite.Runtime
                 nowBar.gameObject.SetActive(progress >= 0f); if (progress >= 0f) nowBar.Set(progress);
             }
             usedTablet |= director.MenuOpen && director.Current == ShiftDirector.Phase.Shift && Input(k => k.tabKey); usedMap |= Input(k => k.mKey);
-            hints.gameObject.SetActive(shift && !MobileControls.Active && !GamepadSupport.Active && !(usedTablet && usedMap));
+            hints.gameObject.SetActive(shift && !HandsOn.Active && !MobileControls.Active && !GamepadSupport.Active && !(usedTablet && usedMap));
             if (!shift) return;
+            // Centred, unless the objective card reaches that far (large text, 4:3 windows): then just right of it.
+            status.anchoredPosition = new Vector2(Mathf.Max(0f, 28f + now.sizeDelta.x + 12f + status.rect.width / 2 - ((RectTransform)status.parent).rect.width / 2), -26f);
             Tick(fixedText, director.FixedCount, ref shownFixed, UiKit.Good); Tick(openText, director.OpenCount, ref shownOpen, UiKit.Accent);
+            incidentLabel.text = director.Session.NearMisses + director.Session.Recordables == 1 ? "incident" : "incidents";
             Tick(incidentText, director.Session.NearMisses + director.Session.Recordables, ref shownIncidents, UiKit.Bad);
             var t = director.Session.Clock; var len = ShiftDirector.ShiftLength;
             clockText.text = $"{(int)t / 60}:{(int)t % 60:00}  of  {(int)len / 60}:00"; clockBar.Set(t / len);
@@ -185,7 +190,7 @@ namespace Jobsite.Runtime
                 for (var x = 0; x < w; x++)
                 {
                     var u = (x - w / 2f) / (w / 2f); var v = (y - h * 0.42f) / (h * 0.42f);
-                    var r = Mathf.Sqrt(u * u + (v < 0 ? v * v : v * v * 0.35f));   // round bottom, tapered top
+                    var r = Mathf.Sqrt(u * u + (v < 0 ? v * v : v * v * 0.55f));   // round bottom, tapered top (closed inside the texture)
                     var body = Mathf.Clamp01(1f - r);
                     var rim = Mathf.Clamp01(1f - Mathf.Abs(r - 0.85f) * 9f);
                     var hl = Mathf.Clamp01(1f - Vector2.Distance(new Vector2(u, v), new Vector2(-0.35f, 0.25f)) * 4f);
@@ -201,9 +206,10 @@ namespace Jobsite.Runtime
             if (director == null) return;
             Sweat();
             var text = director.AimPrompt(out var actionable);
-            SiteFx.Viewfinder(actionable && text.Contains("Photograph"));   // camera brackets lock on
+            if (map == null) map = FindFirstObjectByType<Minimap>();
+            SiteFx.Viewfinder(actionable && text.Contains("Photograph") && !HandsOn.Active && !(map != null && map.Full));   // camera brackets lock on
             var inWorld = !director.MenuOpen && !director.Finished && !PauseMenu.Paused;
-            aim.gameObject.SetActive(inWorld && text.Length > 0);
+            aim.gameObject.SetActive(inWorld && text.Length > 0 && !HandsOn.Active);   // a hands-on task has its own keys
             prompt.text = text.StartsWith("E  ") ? text.Substring(3) : text;
             aimKey.transform.parent.gameObject.SetActive(text.StartsWith("E  ")); if (GamepadSupport.Active) aimKey.text = "A";
             dot.enabled = inWorld;

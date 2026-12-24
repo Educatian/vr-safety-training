@@ -171,6 +171,9 @@ namespace Jobsite.Editor
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Sphere);
             go.name = name;
+            // A stretched pile's SphereCollider is a ball as wide as its longest side. Keep the drawn shape instead.
+            Object.DestroyImmediate(go.GetComponent<SphereCollider>());
+            go.AddComponent<MeshCollider>().sharedMesh = go.GetComponent<MeshFilter>().sharedMesh;
             go.transform.SetParent(parent);
             go.transform.position = c;
             go.transform.localScale = new Vector3(w, h * 2, d);

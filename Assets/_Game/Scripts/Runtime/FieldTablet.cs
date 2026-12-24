@@ -19,6 +19,7 @@ namespace Jobsite.Runtime
         [SerializeField] private Image flash;
         private EnergySource energy = EnergySource.Gravity;
         private int probability = 3, severity = 3;
+        private SiteCondition scored;
         private string reopened;            // condition id the learner re-opened after logging it compliant
         private bool confirmEarlyEnd;       // "Finish shift" before the whistle asks once
         private string chatDraft = "";      // unsent crew-chat text, kept across page rebuilds
@@ -43,6 +44,7 @@ namespace Jobsite.Runtime
         private void Update()
         {
             if (director != null) RadioLine(director.Notice);
+            FitGrid();
             // Controller: highlight the first button of a freshly built page (next frame, once the layout exists).
             if (selectPending) { selectPending = false; if (director != null && director.MenuOpen) GamepadSupport.SelectFirst(content); }
         }
@@ -144,6 +146,7 @@ namespace Jobsite.Runtime
             }
             else if (state == HazardState.Latent || state == HazardState.Lapsed)
             {
+                if (scored != target) { scored = target; probability = severity = 3; energy = EnergySource.Gravity; }   // the last report's scores are not this one's
                 Label("ENERGY SOURCE", 20, Accent);
                 EnergyGrid();
                 Scale("Probability", "how likely today", probability, v => { probability = v; Refresh(); });
@@ -154,27 +157,31 @@ namespace Jobsite.Runtime
             }
             else
             {
-                if (state == HazardState.Reported || state == HazardState.Stopped) Label("CHOOSE THE CONTROL", 22, Accent);
-                Pills((state == HazardState.Reported ? "Reported" : "Reported · " + state, state == HazardState.Controlled ? UiKit.GoodFill : state == HazardState.Incident ? UiKit.BadFill : UiKit.AccentFill, state == HazardState.Controlled ? Good : state == HazardState.Incident ? Bad : UiKit.AccentHot));
-                if (state == HazardState.Installing && director.PendingInstall == target.Id && director.KitOptions != null)
+                var installing = director.PendingInstall == target.Id && (state == HazardState.Installing || state == HazardState.Stopped);
+                var choosing = !installing && (state == HazardState.Reported || state == HazardState.Stopped);
+                if (choosing) Label("CHOOSE THE CONTROL", 22, Accent);
+                // A reminder or PPE holds only while people keep to it: amber, not the green of a hazard that is gone.
+                var soft = director.HeldForNow(target.Id); var solid = state == HazardState.Controlled && !soft;
+                Pills((state == HazardState.Reported ? "Reported" : soft ? "Reported · Held for now" : "Reported · " + state, solid ? UiKit.GoodFill : state == HazardState.Incident ? UiKit.BadFill : UiKit.AccentFill, solid ? Good : state == HazardState.Incident ? Bad : UiKit.AccentHot));
+                if (installing && director.KitOptions != null)
                 {
                     if (director.ChosenKit < 0)
                     {
                         Label("WHICH CONTROL GOES IN?", 22, Accent);
-                        for (var i = 0; i < director.KitOptions.Count; i++) { var k = i; Button(director.KitOptions[i], () => director.ChooseKit(k)); }
+                        for (var i = 0; i < director.KitOptions.Count; i++) { var k = i; Choice(director.KitOptions[i], () => director.ChooseKit(k)); }
                     }
                     else Label("Kit: " + director.KitOptions[director.ChosenKit] + " · collect it at the supply rack.", 19, Ink);
                 }
                 if (!string.IsNullOrEmpty(director.LastFeedback)) Label(director.LastFeedback, 20, Ink);
                 if (!string.IsNullOrEmpty(director.LastKsa)) Label(director.LastKsa, 19, UiKit.Info);
                 Standard(target);
-                if (state == HazardState.Reported || state == HazardState.Stopped)
+                if (choosing)
                 {
                     Button("Eliminate · remove it from service", () => director.Control(ControlLevel.Elimination));
                     Button("Fix · engineered control", () => director.Control(ControlLevel.Engineering), Icon("control_Engineering"));
                     Button("Assign · crew reminder", () => director.Control(ControlLevel.Administrative), Icon("control_Administrative"));
                     Button("PPE · individual protection", () => director.Control(ControlLevel.Ppe), Icon("control_Ppe"));
-                    Button("Radio · stop work", director.StopWork, Icon("control_StopWork"));
+                    if (state != HazardState.Stopped) Button("Radio · stop work", director.StopWork, Icon("control_StopWork"));
                 }
                 if (!calling) Measure(target);
             }
@@ -230,7 +237,7 @@ namespace Jobsite.Runtime
         // Gate briefing: drag the controls into rank order, then the toolbox quiz, then start the shift.
         private void Briefing()
         {
-            if (!string.IsNullOrEmpty(director.CarryLine)) Label(director.CarryLine, 19, UiKit.Good);
+            if (!string.IsNullOrEmpty(director.CarryLine)) Label(director.CarryLine, 19, UiKit.Info);
             if (director.HierarchyScore < 5)
             {
                 Label("Rank the controls: most effective on top.", 26, UiKit.Ink);
@@ -269,7 +276,7 @@ namespace Jobsite.Runtime
             Label($"Crew trust {s.CrewTrust:+0;-0;0} · Schedule slip {s.ScheduleSlipMinutes:0.0} min · Crew: {ShiftDirector.AffectWord(s.Affect.BandOf(CrewAffect.Crew))} · Ray: {ShiftDirector.AffectWord(s.Affect.BandOf(CrewAffect.Foreman))}", 20, Ink);
             if (director.RequestsIssued > 0) Label($"Crew requests answered {director.RequestsDone}/{director.RequestsIssued}", 20, Ink);
             if (director.EndedEarly) Label($"Shift ended early at {s.Clock / 60f:0.0} min: anything not found counts as missed.", 20, Accent);
-            if (director.EpisodeComplete) { ClosingRest(); DebriefLists(); BackRow(); return; }
+            if (director.EpisodeComplete) { Button("Episode select", EpisodeDirector.BackToMenu); ClosingRest(); DebriefLists(); BackRow(); return; }
             DebriefLists();
             ClosingRest();
         }
@@ -306,7 +313,6 @@ namespace Jobsite.Runtime
             Button("Play again · practice round", () => ArcadeMode.StartPractice(), null, false);
             if (!ArcadeMode.Daily) Button("Today's daily site", () => ArcadeMode.StartDaily());
             Button("Course mode · the full 5-day story", EpisodeDirector.BackToMenu);
-            Label("WHAT YOU SAW", 24, Accent);
             DebriefLists();
         }
 
@@ -372,9 +378,9 @@ namespace Jobsite.Runtime
             Label(CoachingRubric.Worker.TryGetValue(id, out var w) ? w : "Worker: What's up?", 22, UiKit.Ink);
             Label("What do you say? A reminder only holds if it lands.", 18, Ink);
             var samples = CoachingRubric.Samples(id).OrderBy(sx => (sx.GetHashCode() ^ director.Seed) & 0xffff).ToList();
-            foreach (var sample in samples) { var t = sample; Button(t, () => director.SubmitCoaching(t)); }
+            foreach (var sample in samples) { var t = sample; Choice(t, () => director.SubmitCoaching(t)); }
             Label("…or in your own words:", 18, Ink);
-            var input = InputBox("Hey, got a second?…");
+            var input = InputBox("Hey, got a second?…"); Tall(input);
             input.characterLimit = 240; input.text = coachDraft; input.onValueChanged.AddListener(v => coachDraft = v);
             Button("Say it", () => { var t = coachDraft; coachDraft = ""; director.SubmitCoaching(t); }, null, true);
             input.onSubmit.AddListener(v => { coachDraft = ""; director.SubmitCoaching(v); });
@@ -398,7 +404,7 @@ namespace Jobsite.Runtime
                 Button(director.Session.Revealed(id) ? c.DisplayName : c.NeutralName, () => { if (!logListed.Remove(id)) logListed.Add(id); Refresh(); }, null, on);
             }
             var actions = InputBox("Actions taken / required…");
-            actions.characterLimit = 300; actions.text = logActions; actions.onValueChanged.AddListener(v => logActions = v);
+            actions.characterLimit = 300; Tall(actions); actions.text = logActions; actions.onValueChanged.AddListener(v => logActions = v);
             Button("Sign and file the log", () => { logOpen = false; director.SubmitInspectionLog(InspectionLog.Soils[logSoil], logWater, InspectionLog.Systems[logSystem], logListed.ToList(), logActions); }, null, true);
             Button("Back", () => { logOpen = false; Refresh(); });
         }
@@ -473,8 +479,9 @@ namespace Jobsite.Runtime
                 Label($"Level {director.Career.Level} · {Career.Rank(director.Career.Level)}", 22, Ink);
                 Label("COMPLETION RECORD", 22, Accent);
                 Label($"Student {(string.IsNullOrEmpty(GameSettings.LearnerId) ? "(practice, not signed in)" : GameSettings.LearnerId)} · Class {(string.IsNullOrEmpty(GameSettings.ClassCode) ? "-" : GameSettings.ClassCode)} · {System.DateTime.Now:yyyy-MM-dd}", 20, Ink);
-                Label("Completion code: " + (director.CompletionCode ?? "sending..."), 26, UiKit.Ink);
-                Label("Give this code to your instructor. Training record only: not an OSHA 10/30 card or a competent-person designation.", 17, Ink);
+                var noCode = director.CompletionCode == "offline";
+                Label(noCode ? "No completion code: the course server did not answer" : "Completion code: " + (director.CompletionCode ?? "sending..."), 26, UiKit.Ink);
+                Label((noCode ? "Show this page to your instructor." : "Give this code to your instructor.") + " Training record only: not an OSHA 10/30 card or a competent-person designation.", 17, Ink);
                 return;
             }
             ToolboxTalkWriter();
@@ -503,14 +510,14 @@ namespace Jobsite.Runtime
             {
                 Label("Say it to the crew in your own words (optional): the hazard, what could happen, the fix, the rule, what to do.", 18, Ink);
                 var talk = InputBox("Morning, everyone. Today…");
-                talk.characterLimit = 400; talk.lineType = InputField.LineType.MultiLineNewline;
+                talk.characterLimit = 400; Tall(talk);
                 talk.text = briefDraft; talk.onValueChanged.AddListener(v => briefDraft = v);
                 Button("Brief the crew", () => { var t = briefDraft; briefDraft = ""; director.BriefInOwnWords(t); });
             }
             var why = director.TalkWhy;
             if (why == null || why.Done) return;
             Label(why.Current.Prompt, 22, UiKit.Ink);
-            for (var i = 0; i < why.Current.Options.Length; i++) { var k = i; Button(why.Current.Options[i], () => director.SubmitToolboxTalk(k)); }
+            for (var i = 0; i < why.Current.Options.Length; i++) { var k = i; Choice(why.Current.Options[i], () => director.SubmitToolboxTalk(k)); }
         }
 
         // Per-area CP mastery (the stealth assessment, GDD §5.2) and the Friday gate.
@@ -555,14 +562,14 @@ namespace Jobsite.Runtime
             var recordable = c != null && c.Spec.IsHighSeverity;
             Label(recordable ? "STOP-DOWN · RECORDABLE INCIDENT" : "STOP-DOWN · NEAR MISS", 30, Bad);
             if (c != null) Label(c.DisplayName, 26, UiKit.Ink);
-            Label("What almost happened: " + Debrief.WhatAlmostHappened(id), 20, Ink);
+            Label((recordable ? "What happened: " : "What almost happened: ") + Debrief.WhatAlmostHappened(id), 20, Ink);
             if (c != null && !string.IsNullOrEmpty(c.Cfr)) { Label(c.Cfr + "  ·  " + c.Threshold, 19, Accent); Label(c.RequirementPlain, 19, Ink); }
             var reported = c != null && director.Session.GetEvidence(id).Detected;
             Label(reported ? "You reported it, but no control was in place in time." : "It was on site all along. Nobody reported it in time.", 18, Ink);
             // Own-words review (IncidentReview rubric): what happened, why the site allowed it, the fix. No blame.
             Label("Your 30-second review: what happened, why was it possible, what changes now?", 18, UiKit.Ink);
             var review = InputBox("It was possible because…");
-            review.characterLimit = 300; review.lineType = InputField.LineType.MultiLineNewline;
+            review.characterLimit = 300; Tall(review);
             review.text = incidentDraft; review.onValueChanged.AddListener(v => incidentDraft = v);
             Button("File the review · secure the area", () => { var t = incidentDraft; incidentDraft = ""; director.ReviewIncident(t); }, null, true);
             Button("Secure the area · back to work (no review)", () => { incidentDraft = ""; director.AcknowledgeIncident(); });
@@ -575,11 +582,11 @@ namespace Jobsite.Runtime
             Label("RAY PUSHES BACK", 28, Accent);
             Label(SpeakUp.Pushback(c != null ? c.DisplayName : "job"), 22, UiKit.Ink);
             Label("Your answer:", 19, Ink);
-            for (var i = 0; i < director.SpeakUpOptions.Count; i++) { var k = i; Button(director.SpeakUpOptions[i].Text, () => director.ChooseSpeakUp(k)); }
+            for (var i = 0; i < director.SpeakUpOptions.Count; i++) { var k = i; Choice(director.SpeakUpOptions[i].Text, () => director.ChooseSpeakUp(k)); }
             // Or in your own words: scored by the same rubric as the set answers (the words stay on this device unless
             // AI chat is allowed, and then only to voice Ray's reply).
             Label("…or say it in your own words:", 19, Ink);
-            var input = InputBox("Tell Ray what happens next…");
+            var input = InputBox("Tell Ray what happens next…"); Tall(input);
             input.characterLimit = 240;
             input.text = speakDraft; input.caretPosition = speakDraft.Length;
             input.onValueChanged.AddListener(v => speakDraft = v);
@@ -615,7 +622,7 @@ namespace Jobsite.Runtime
                 if (m < .8f) Label("On the job: " + KsaInfo.OnTheJob(k), 18, Ink);
             }
             var review = director.Competence.ByStandard().Where(t => t.mean < .8f).Take(3).ToList();
-            if (review.Count > 0) Label("Review before next shift: " + string.Join(" · ", review.Select(t => $"{t.cfr} ({t.mean:P0})")), 18, Accent);
+            if (review.Count > 0) Label("Review before next shift, 29 CFR: " + string.Join(" · ", review.Select(t => $"{t.cfr} ({t.mean:P0})")), 18, Accent);
         }
 
         // Crew conversation: transcript + typed question (online LLM, see docs/Deploy.md; offline fallback).
@@ -644,7 +651,7 @@ namespace Jobsite.Runtime
                 // Set questions (offline / phones): this person's real leads mixed with questions that go nowhere.
                 var qs = CrewInterview.For(director.Episode.Number).Where(q => crew.DisplayName.StartsWith(q.Npc) && !director.AskedClue(q.Id)).Select(q => q.Prompt)
                     .Concat(CrewInterview.RedHerrings).OrderBy(q => (q.GetHashCode() ^ director.Seed) & 0xffff).Take(4).ToList();
-                foreach (var q in qs) { var question = q; Button(question, () => director.AskCrew(question)); }
+                foreach (var q in qs) { var question = q; Choice(question, () => director.AskCrew(question)); }
             }
             var input = InputBox("Ask about this condition…");
             // A reply rebuilds the page; keep what the learner was typing (it used to be wiped mid-sentence).
@@ -655,6 +662,14 @@ namespace Jobsite.Runtime
             input.onSubmit.AddListener(v => { chatDraft = ""; director.AskCrew(v); });
             Button("Close (Tab)", director.EndTalk);
             input.ActivateInputField();
+        }
+
+        // Longer answers: wrap over four lines so the learner can read back what they wrote. Enter still submits.
+        private static void Tall(InputField field)
+        {
+            field.lineType = InputField.LineType.MultiLineSubmit;
+            field.GetComponent<LayoutElement>().preferredHeight = 134;
+            foreach (var t in new[] { field.textComponent, (Text)field.placeholder }) { t.alignment = TextAnchor.UpperLeft; t.rectTransform.offsetMin = new Vector2(16, 12); t.rectTransform.offsetMax = new Vector2(-16, -12); }
         }
 
         private InputField InputBox(string placeholder)
@@ -677,7 +692,9 @@ namespace Jobsite.Runtime
             Label("WEATHER ALERT", 30, UiKit.Bad);
             Label(ev.Prompt, 24, UiKit.Ink);
             if (!string.IsNullOrEmpty(ev.Cfr)) Label(ev.Cfr, 17, Accent);
-            for (var i = 0; i < ev.Options.Count; i++) { var k = i; Button(ev.Options[i].Text, () => director.ChooseWeather(k)); }
+            // Authored best call first; shown in an order that changes with the shift, the same for every redraw.
+            var mix = new System.Random(director.Seed ^ ev.Id.Length * 3571);
+            foreach (var i in Enumerable.Range(0, ev.Options.Count).OrderBy(_ => mix.Next()).ToList()) { var k = i; Choice(ev.Options[k].Text, () => director.ChooseWeather(k)); }
         }
 
         static string BadgeName(Badge b) => b switch
@@ -745,6 +762,7 @@ namespace Jobsite.Runtime
 
         private void Label(string value, int size = 22, Color? color = null)
         {
+            value = value.Replace(" (excavator rule: SME check)", "");   // an author's note to themselves, still in the authored citation
             var c = color ?? Ink;
             // Section headings: short all-caps lines in a status colour get the display face and a marker bar.
             var caps = value.Length < 64 && value == value.ToUpperInvariant() && value.Any(char.IsLetter);
@@ -811,9 +829,12 @@ namespace Jobsite.Runtime
             : t.StartsWith("Submit") ? "arrow" : t.StartsWith("Begin") || t.StartsWith("Play") ? "play" : t.StartsWith("Daily excavation") || t.StartsWith("Episode") ? "list"
             : t.StartsWith("Eliminate") ? "cross" : t.StartsWith("Change my call") ? "warn" : null;
 
-        private void Button(string title, UnityEngine.Events.UnityAction action, Sprite icon = null, bool primary = false)
+        // An answer to choose between: never an icon. ("Finish fast before it gets worse" used to be the only one with a clock.)
+        private void Choice(string title, UnityEngine.Events.UnityAction action) => Button(title, action, null, false, true);
+
+        private void Button(string title, UnityEngine.Events.UnityAction action, Sprite icon = null, bool primary = false, bool plain = false)
         {
-            var mark = IconFor(title);
+            var mark = plain ? null : IconFor(title);
             var ink = primary ? UiKit.OnAccent : UiKit.Ink;
             var rt = Stack(title, primary ? Accent : UiKit.Raised, icon == null ? mark : null, primary ? UiKit.OnAccent : Accent, title, primary ? 25 : 23, ink, out var label);
             if (primary) { label.font = UiKit.Display; label.fontSize = 28; }
@@ -934,10 +955,19 @@ namespace Jobsite.Runtime
             Label("HAZARD LOGGED", 34, Good);
             Text(target.DisplayName, 26, UiKit.Ink, false, 6);
             var ev = director.Session.GetEvidence(target.Id);
-            Pills(($"ENERGY  {target.Spec.Energy}", UiKit.InfoFill, UiKit.Info), ($"RISK  P{target.Spec.Probability} x S{target.Spec.Severity}", UiKit.AccentFill, UiKit.AccentHot));
+            Pills(($"ENERGY  {target.Spec.Energy}", UiKit.InfoFill, UiKit.Info), ($"SITE RISK  P{target.Spec.Probability} x S{target.Spec.Severity}", UiKit.AccentFill, UiKit.AccentHot));
             Section("WHY IS IT A HAZARD?", Accent);
             Text("Pick the requirement it breaks.", 22, Ink, false, 4);
             for (var i = 0; i < director.RuleOptions.Count; i++) { var k = i; Option(k, director.RuleOptions[i], () => director.AnswerRule(k)); }
+        }
+
+        // Five to a row at whatever width the page has now: it changes under an open page when the view is toggled.
+        private GridLayoutGroup energyGrid;
+        private void FitGrid()
+        {
+            if (energyGrid == null) return;
+            var size = new Vector2(Mathf.Floor((Width - 4 * 8f) / 5f), 92);
+            if (energyGrid.cellSize != size) energyGrid.cellSize = size;
         }
 
         private void EnergyGrid()
@@ -945,8 +975,7 @@ namespace Jobsite.Runtime
             var row = new GameObject("EnergyGrid", typeof(RectTransform), typeof(GridLayoutGroup), typeof(LayoutElement));
             row.transform.SetParent(content, false); Arrive(row);
             var grid = row.GetComponent<GridLayoutGroup>();
-            var w = Mathf.Floor((Width - 4 * 8f) / 5f);
-            grid.cellSize = new Vector2(w, 92); grid.spacing = new Vector2(8, 8);
+            energyGrid = grid; FitGrid(); grid.spacing = new Vector2(8, 8);
             grid.constraint = GridLayoutGroup.Constraint.FixedColumnCount; grid.constraintCount = 5;
             row.GetComponent<LayoutElement>().preferredHeight = 192;
             foreach (EnergySource e in Enum.GetValues(typeof(EnergySource)))
@@ -976,21 +1005,29 @@ namespace Jobsite.Runtime
                 radioBody = UiKit.Label(radioCard, "", 25, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.UpperLeft);
             }
             if (director.NoticeCount != radioCount) { radioCount = director.NoticeCount; radioAt = Time.unscaledTime; }
+            // Under a full page at a large text size the note runs the width of the view, so it stays below the page.
+            var end = director.MenuOpen && FirstPersonTablet.FullView && GameSettings.TextScale > 1.1f ? .94f : .5f;
+            if (radioCard.anchorMax.x != end) { radioCard.anchorMax = new Vector2(end, .03f); Measure(); }
             // Read once, then out of the way: longer lines stay longer.
             var alpha = Mathf.Clamp01(7f + (radioShown?.Length ?? 0) * .06f - (Time.unscaledTime - radioAt)); if (radioFade == null) radioFade = radioCard.gameObject.AddComponent<CanvasGroup>(); radioFade.alpha = radioShown == notice ? alpha : 1f; radioFade.blocksRaycasts = false;
             if (radioShown == notice) { var fresh = Mathf.Clamp01(1f - (Time.unscaledTime - radioAt) * 1.6f); radioIcon.transform.localScale = Vector3.one * (1f + .18f * fresh * Mathf.Abs(Mathf.Sin(Time.unscaledTime * 14f))); return; }
             radioShown = notice; radioText.text = notice; radioAt = Time.unscaledTime;
             var who = ""; var said = notice ?? "";
             var cut = said.IndexOf(": ", StringComparison.Ordinal);
-            if (cut > 1 && cut < 18 && char.IsUpper(said[0]) && said.IndexOf('.') is var dot && (dot < 0 || dot > cut)) { who = said.Substring(0, cut); said = said.Substring(cut + 2); }
+            if (cut > 1 && cut < 18 && char.IsUpper(said[0]) && said.IndexOf('.') is var dot && (dot < 0 || dot > cut)) { who = said.Substring(0, cut); said = said.Substring(cut + 2); if (said.Length > 0) said = char.ToUpperInvariant(said[0]) + said.Substring(1); }
             radioWho.text = who.Length > 0 ? who.ToUpperInvariant() : "FIELD NOTE"; radioBody.text = said;
             radioIcon.sprite = UiKit.Icon(who.Length > 0 ? "radio" : "info");
             radioWho.rectTransform.offsetMin = new Vector2(84, -42); radioWho.rectTransform.offsetMax = new Vector2(-16, -12);
             radioBody.rectTransform.offsetMin = new Vector2(84, 10); radioBody.rectTransform.offsetMax = new Vector2(-18, -40);
-            var width = Mathf.Max(200f, ((RectTransform)radioCard.parent).rect.width * .48f - 102f);
-            var set = radioBody.GetGenerationSettings(new Vector2(width, 0)); var tall = radioBody.cachedTextGeneratorForLayout.GetPreferredHeight(said, set) / radioBody.pixelsPerUnit;
-            radioCard.sizeDelta = new Vector2(0, Mathf.Max(78f, tall + 56f));
+            Measure();
             radioCard.gameObject.SetActive(said.Length > 0);
+        }
+
+        private void Measure()
+        {
+            var width = Mathf.Max(200f, ((RectTransform)radioCard.parent).rect.width * (radioCard.anchorMax.x - .02f) - 102f);
+            var set = radioBody.GetGenerationSettings(new Vector2(width, 0)); var tall = radioBody.cachedTextGeneratorForLayout.GetPreferredHeight(radioBody.text, set) / radioBody.pixelsPerUnit;
+            radioCard.sizeDelta = new Vector2(0, Mathf.Max(78f, tall + 56f));
         }
     }
 }

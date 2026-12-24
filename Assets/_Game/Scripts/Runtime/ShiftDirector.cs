@@ -165,7 +165,7 @@ namespace Jobsite.Runtime
             Session.Paused = MenuOpen;
             if (!MenuOpen) Frames.Add(Time.unscaledDeltaTime * 1000f);
             // Arcade: the 10-minute shift clock runs at ShiftLength / RealSeconds, so a round is 3 real minutes.
-            foreach (var ev in Session.Advance(Time.deltaTime * (ArcadeMode.Active ? ArcadeRules.TimeScale(ShiftLength) : 1f))) Handle(ev);
+            foreach (var ev in Session.Advance(Time.deltaTime * RoundScale)) Handle(ev);
             if (ArcadeMode.Active && !allFoundAnnounced && conditions.Where(c => c != null && c.IsHazard).All(c => Session.GetEvidence(c.Id).Detected))
             {
                 allFoundAnnounced = true;
@@ -294,6 +294,7 @@ namespace Jobsite.Runtime
                 // Stop-down: the tablet opens the "what almost happened" card and the clock waits (GDD N10, §8).
                 Incidents.Add(ev.HazardId);
                 PendingIncident = ev.HazardId;
+                if (pendingInstall == ev.HazardId) DropInstall();
                 if (TalkingTo != null) EndTalk();
                 if (Current == Phase.Shift) { MenuOpen = true; tablet.Refresh(); }
                 Say((ev.Kind == DayEventKind.Recordable ? "Injury on site: " : "Near miss: ") + (at != null ? at.DisplayName : "the crew") + ". All stop. Secure the area.");
@@ -313,7 +314,8 @@ namespace Jobsite.Runtime
         public SpokenResult? LastIncidentReview { get; private set; }
         public void ReviewIncident(string text)
         {
-            if (PendingIncident == null || string.IsNullOrWhiteSpace(text)) return;
+            if (PendingIncident == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write one line first, or pick \"no review\" below it."); return; }
             var c = conditions.FirstOrDefault(x => x != null && x.Id == PendingIncident);
             var r = IncidentReview.Score(text, c != null ? c.DisplayName : "", c != null ? c.Spec.Energy : EnergySource.Gravity);
             LastIncidentReview = r;
@@ -346,8 +348,11 @@ namespace Jobsite.Runtime
         public void MarkCued(string id) => Session?.MarkCued(id);
 
         // ---------- site status (HUD bar): only what the learner has reported, never what is still out there ----------
-        public int FixedCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetState(c.Id) == HazardState.Controlled);
-        public int OpenCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetEvidence(c.Id).Detected && Session.GetState(c.Id) != HazardState.Controlled);
+        public int FixedCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetState(c.Id) == HazardState.Controlled && !HeldForNow(c.Id));
+        /// A reminder or PPE holds only while people keep to it: held, not fixed. Unless it is the best control there is (water, rest, shade).
+        public bool HeldForNow(string id) => Session.GetState(id) == HazardState.Controlled && Session.GetEvidence(id).AppliedControl >= ControlLevel.Administrative && !BestInPlace(id);
+        private bool BestInPlace(string id) { var c = conditions.FirstOrDefault(x => x != null && x.Id == id); return c != null && Session.GetEvidence(id).AppliedControl <= c.Spec.BestFeasibleControl; }
+        public int OpenCount => conditions == null || Session == null ? 0 : conditions.Count(c => c != null && c.IsHazard && Session.GetEvidence(c.Id).Detected && (Session.GetState(c.Id) != HazardState.Controlled || HeldForNow(c.Id)));
 
         // ---------- check-in and briefing ----------
         // Returning players can go straight to the briefing. Logged as skipped, so it never counts as gate evidence.
@@ -364,7 +369,7 @@ namespace Jobsite.Runtime
         {
             Current = Phase.Briefing; MenuOpen = true;
             Quiz = new QuizSession(Episode.ToolboxQuiz(), Seed);
-            Say("Dolores: You're in. Put the controls in order, then three quick questions.");
+            Say("Dolores: You're in. Put the controls in order, then a few quick questions.");
             tablet.Refresh();
         }
 
@@ -404,7 +409,7 @@ namespace Jobsite.Runtime
         public void Begin()
         {
             Current = Phase.Shift; MenuOpen = false; LastQuiz = null;
-            Say("Walk the site with WASD, drag the mouse to look. Photograph conditions with E.");
+            Say("Walk with WASD, drag to look. Press E to photograph a condition.");
             tablet.Refresh(); Log("shift_begin", "day", "");
             GetComponent<ScaffoldCues>()?.Refresh();
         }
@@ -430,7 +435,12 @@ namespace Jobsite.Runtime
         {
             if (MenuOpen || Finished) return;
             var ray = player.View.ViewportPointToRay(new Vector3(.5f, .5f));
-            if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit)) { Say("Move closer. Center it in your view."); return; }
+            if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit))
+            {
+                var framed = Current == Phase.Shift && !Carrying ? InBrackets() : null;     // the dot just missed it
+                if (framed != null) { Photograph(framed); return; }
+                Say("Move closer. Center it in your view."); return;
+            }
 
             var station = hit.collider.GetComponentInParent<CheckInStation>();
             if (station != null) { station.Use(this); return; }
@@ -446,6 +456,7 @@ namespace Jobsite.Runtime
 
             var target = hit.collider.GetComponentInParent<SiteCondition>();
             if (Carrying) { PlaceKit(target, hit.point); return; }
+            if (target == null) target = InBrackets();
             // Anything can be photographed. An empty or badly framed shot gets the same answer either way, so the
             // camera never tells the learner which objects are conditions (GDD pillar 1).
             if (target == null || !PhotoValid(target))
@@ -453,7 +464,7 @@ namespace Jobsite.Runtime
                 AudioDirector.Play("shutter"); tablet.Flash();
                 Log("photo", target != null ? target.Id : "none", target != null ? "invalid-frame" : "empty");
                 SpendShiftTime(PhotoSeconds);
-                Say("Nothing reportable fully in frame. Step back and get all of it in.");
+                Say("Nothing reportable in that shot. Fit all of it in, fill the frame.");
                 return;
             }
             Photograph(target);
@@ -568,6 +579,16 @@ namespace Jobsite.Runtime
             InstallSucceeded(goal, "Engineering");
         }
 
+        // The hazard became an incident before its control was in: the job is over. Left pending, it could never be
+        // finished and every later control was refused ("Finish your current installation first").
+        private void DropInstall()
+        {
+            if (HandsOn.Active) HandsOn.End();
+            if (carriedVisual != null) { Destroy(carriedVisual); carriedVisual = null; }
+            pendingInstall = null;
+            KitOptions = null; KitCorrect = -1; ChosenKit = -1;
+        }
+
         private void InstallSucceeded(SiteCondition goal, string how)
         {
             if (!Session.CompleteInstall(goal.Id, true)) return;
@@ -584,19 +605,40 @@ namespace Jobsite.Runtime
             CrewGestures.ReactNear(goal.transform.position, 12f, CrewGestures.Situation.ControlInstalled, goal.PhotoBounds.center);
         }
 
+        // The middle dot can rest on the ground in front of what the brackets hold (a worker below the trench edge). What fills the
+        // frame, sits in the brackets and can be seen from here is what was photographed.
+        public SiteCondition InBrackets()
+        {
+            var eye = player.View.transform.position; SiteCondition best = null; var nearest = .1f;
+            foreach (var c in conditions)
+            {
+                if (c == null || !c.isActiveAndEnabled) continue;
+                var b = c.PhotoBounds; var reach = Mathf.Max(Career.PhotoRange, c.PhotoRange); var p = player.View.WorldToViewportPoint(b.center);
+                var off = Vector2.Distance(new Vector2(p.x, p.y), new Vector2(.5f, .5f));
+                if (p.z <= 0 || off >= nearest || Vector3.Distance(eye, b.ClosestPoint(eye)) > reach || !PhotoValid(c)) continue;
+                for (var i = 0; i < 27; i++)
+                {
+                    var to = b.min + Vector3.Scale(b.size, new Vector3(.1f + .4f * (i % 3), .1f + .4f * (i / 3 % 3), .1f + .4f * (i / 9))) - eye;
+                    if (!Physics.Raycast(eye, to, out var h, to.magnitude, ~0, QueryTriggerInteraction.Collide) || h.collider.GetComponentInParent<SiteCondition>() != c) continue;
+                    best = c; nearest = off; break;
+                }
+            }
+            return best;
+        }
+
         public bool PhotoValid(SiteCondition target)
         {
-            var bounds = target.PhotoBounds;
-            var min = Vector2.one; var max = Vector2.zero;
-            for (var i = 0; i < 8; i++)
+            // The hazard's box is bigger than what can be seen of it (a trench's goes underground), so not every corner has to be in:
+            // 85% of it does, and the longer side spans >= 30% of the view (tall, thin hazards included).
+            const float slack = .06f; const int n = 5;
+            var bounds = target.PhotoBounds; var min = Vector2.one * 9f; var max = -min; var seen = 0;
+            for (var x = 0; x < n; x++) for (var y = 0; y < n; y++) for (var z = 0; z < n; z++)
             {
-                var corner = bounds.center + Vector3.Scale(bounds.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1));
-                var p = player.View.WorldToViewportPoint(corner);
-                if (p.z <= 0) return false;
-                min = Vector2.Min(min, p); max = Vector2.Max(max, p);
+                var p = player.View.WorldToViewportPoint(bounds.min + Vector3.Scale(bounds.size, new Vector3(x, y, z) / (n - 1)));
+                if (p.z <= 0 || p.x < -slack || p.y < -slack || p.x > 1 + slack || p.y > 1 + slack) continue;
+                seen++; min = Vector2.Min(min, p); max = Vector2.Max(max, p);
             }
-            // Fully in frame and the longer side spans >= 30% of the view (tall, thin hazards included).
-            return min.x >= 0 && min.y >= 0 && max.x <= 1 && max.y <= 1 && Mathf.Max(max.x - min.x, max.y - min.y) >= .3f;
+            return seen >= .85f * n * n * n && Mathf.Max(max.x - min.x, max.y - min.y) >= (target.PhotoRange > 0 ? .15f : .3f);     // overhead work is shot from further off
         }
 
         public void Report(EnergySource energy, int probability, int severity)
@@ -629,10 +671,10 @@ namespace Jobsite.Runtime
                 Log("ksa", selected.Id, "energy=" + energy, Ecd("energy"), energy == spec.Energy ? 1f : 0f);
                 Log("ksa", selected.Id, $"P{probability}xS{severity}", Ecd("risk"), KsaLedger.RiskScore(ev.RiskDeviation));
                 Log("ksa", selected.Id, "t=" + ev.DetectedAtSeconds.ToString("F0"), Ecd("detect_time"), detect);
-                LastKsa = "K  " + (string.IsNullOrEmpty(selected.Cfr) ? spec.Energy + " energy" : selected.Cfr + ": " + selected.Threshold) + "\n" +
-                          "S  recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "correct" : "off") +
+                LastKsa = (string.IsNullOrEmpty(selected.Cfr) ? spec.Energy + " energy" : selected.Cfr + ": " + selected.Threshold) + "\n" +
+                          "Recognized" + (ev.Hinted ? " (with a hint)" : ev.Cued ? " (with a guide marker)" : "") + " · energy " + (energy == spec.Energy ? "correct" : "off") +
                           " · risk " + (ev.RiskDeviation == 0 ? "on the key" : "±" + ev.RiskDeviation) + "\n" +
-                          $"A  proactive: spotted at {ev.DetectedAtSeconds / 60f:0.0} min of {ShiftLength / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
+                          $"Spotted at {ev.DetectedAtSeconds / RoundScale / 60f:0.0} min of {ShiftLength / RoundScale / 60f:0}" + (detect >= 1f ? " · early, before exposure grows" : " · late: scan the site sooner") +
                           (streakPaid ? $"\nStreak: three clean reports · +{XpRules.StreakBonus} XP, +1 hint token" : "");
                 CrewGestures.ReactNear(selected.transform.position, 12f, CrewGestures.Situation.Acknowledge, selected.PhotoBounds.center);
             }
@@ -653,7 +695,7 @@ namespace Jobsite.Runtime
         {
             if (string.IsNullOrEmpty(c.RequirementPlain)) return;
             var rng = new System.Random(Seed ^ c.Id.Length * 6151);
-            var others = conditions.Where(x => x != null && x.Cfr != c.Cfr && !string.IsNullOrEmpty(x.RequirementPlain) && x.RequirementPlain != c.RequirementPlain)
+            var others = conditions.Where(x => x != null && x.Cfr != c.Cfr && !string.IsNullOrEmpty(x.RequirementPlain) && !RuleText.SaysTheSame(x.RequirementPlain, c.RequirementPlain))
                 .Select(x => x.RequirementPlain).Distinct().OrderBy(x => x, StringComparer.Ordinal).OrderBy(_ => rng.Next()).Take(2).ToList();
             if (others.Count < 2) return;
             ruleCorrect = rng.Next(3);
@@ -684,8 +726,8 @@ namespace Jobsite.Runtime
             var best = selected.Spec.BestFeasibleControl;
             var cs = result == ControlOutcome.Installing || result == ControlOutcome.Assigned || result == ControlOutcome.Eliminated ? KsaLedger.ControlScore(level, best) : -1f;
             Log("control_choose", selected.Id, result + ":" + level, cs >= 0 ? Ecd("control_choose") : (Ksa?)null, cs);
-            if (cs >= 0) LastKsa = Feedback(Jobsite.Core.Ksa.SControl, selected.Cfr, cs >= 1f ? $"{level} is the most effective feasible control here."
-                : $"{level} leans on people. {best} is feasible here and removes the exposure.");
+            if (cs >= 0) LastKsa = Feedback(Jobsite.Core.Ksa.SControl, selected.Cfr, cs >= 1f ? $"{(level == ControlLevel.Administrative ? "Assigning it to the crew" : Named(level))} is the most effective feasible control here."
+                : $"{Named(level)} leans on people. {Named(best)} is feasible here and removes the exposure.");
             if (result == ControlOutcome.Installing)
             {
                 pendingInstall = selected.Id;
@@ -715,11 +757,20 @@ namespace Jobsite.Runtime
                 PendingCoaching = selected.Id;
                 Say(CoachingRubric.Worker.TryGetValue(selected.Id, out var w) ? w : "Worker: What's up?");
             }
-            else if (result == ControlOutcome.Assigned) Say("Temporary control assigned. Check it again later.");
+            else if (result == ControlOutcome.Assigned) Say(AssignedLine(selected.Id));
             else if (result == ControlOutcome.NotFeasible) Say("That control is not feasible here. Choose another.");
             else Say("Report this condition before choosing a control.");
+            if (result == ControlOutcome.Assigned && BestInPlace(selected.Id))
+            {
+                // Nothing better exists for this one, so it is in place now and does not lapse.
+                selected.ShowControl(true); AudioDirector.Play("success");
+                SiteFx.Check(selected.PhotoBounds.center + Vector3.up * selected.PhotoBounds.extents.y);
+                CrewGestures.ReactNear(selected.transform.position, 12f, CrewGestures.Situation.ControlInstalled, selected.PhotoBounds.center);
+            }
             tablet.Refresh();
         }
+
+        private string AssignedLine(string id) => BestInPlace(id) ? "Control in place. The crew has it on the schedule." : "Temporary control assigned. Check it again later.";
 
         public void StopWork()
         {
@@ -759,7 +810,7 @@ namespace Jobsite.Runtime
             if (KitOptions == null || option < 0 || option >= KitOptions.Count || pendingInstall == null) return;
             ChosenKit = option;
             Log("kit_choose", pendingInstall, KitOptions[option]);
-            Say("Kit: " + KitOptions[option] + ". Collect it at the supply rack (E).");
+            Say(KitOptions[option] + ". Collect it at the supply rack (E).");
             MenuOpen = false;
             tablet.Refresh();
         }
@@ -789,7 +840,8 @@ namespace Jobsite.Runtime
         public SpeakUpRubric.Result LastSpeakUpFreeText { get; private set; }
         public async void SpeakUpFreeText(string text)
         {
-            if (PendingSpeakUp == null || string.IsNullOrWhiteSpace(text)) return;
+            if (PendingSpeakUp == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write your answer first, or pick one above."); return; }
             var id = PendingSpeakUp;
             var c = conditions.FirstOrDefault(x => x.Id == id);
             var r = SpeakUpRubric.Classify(text, c != null ? c.DisplayName : "");
@@ -935,7 +987,7 @@ namespace Jobsite.Runtime
             switch (task)
             {
                 case InstallTask.Midrail: HandsOn.BeginMidrail(goal, Attempt, Cancelled); break;
-                case InstallTask.Ladder: HandsOn.BeginLadder(goal, goal.Id.StartsWith("mon-") ? 2.9f : 3.66f, Attempt, Cancelled); break;
+                case InstallTask.Ladder: HandsOn.BeginLadder(goal, goal.Id.StartsWith("mon-") ? 2.9f : 4.27f, Attempt, Cancelled); break;
                 case InstallTask.Cover: HandsOn.BeginCover(goal, Attempt, Cancelled); break;
                 case InstallTask.Barricade: HandsOn.BeginBarricade(goal, Attempt, Cancelled); break;
                 case InstallTask.Gfci:
@@ -970,6 +1022,7 @@ namespace Jobsite.Runtime
         public void SubmitCoaching(string text)
         {
             if (PendingCoaching == null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write what you'd say first, or pick a line above."); return; }
             var id = PendingCoaching; PendingCoaching = null;
             var c = conditions.FirstOrDefault(x => x.Id == id);
             var r = CoachingRubric.Score(text);
@@ -987,13 +1040,14 @@ namespace Jobsite.Runtime
         {
             if (PendingCoaching == null) return;
             Log("coaching", PendingCoaching, "skipped", Ecd("coaching"), 0f);
-            PendingCoaching = null; Say("Temporary control assigned. Check it again later."); tablet.Refresh();
+            Say(AssignedLine(PendingCoaching)); PendingCoaching = null; tablet.Refresh();
         }
 
         public SpokenResult? OwnWordsTalk { get; private set; }
         public void BriefInOwnWords(string text)
         {
-            if (!Finished || EpisodeComplete || OwnWordsTalk != null || string.IsNullOrWhiteSpace(text)) return;
+            if (!Finished || EpisodeComplete || OwnWordsTalk != null) return;
+            if (string.IsNullOrWhiteSpace(text)) { Say("Write a line or two first."); return; }
             var top = Findings.OrderByDescending(c => ToolboxTalk.Risk(c.Spec)).FirstOrDefault();
             var r = BriefingRubric.Score(text, top != null ? top.DisplayName : "", top != null ? top.Spec.Energy : EnergySource.Gravity);
             OwnWordsTalk = r;
@@ -1027,6 +1081,7 @@ namespace Jobsite.Runtime
         public ArcadeRules.Result ArcadeResult { get; private set; }
         public string ArcadeShareText { get; private set; } = "";
         // Real seconds: the shift clock divided by the arcade time scale.
+        private float RoundScale => ArcadeMode.Active ? ArcadeRules.TimeScale(ShiftLength) : 1f;      // a round's 3 minutes run as a whole shift
         public float ArcadeRealUsed => Session == null ? 0f : Mathf.Min(Session.Clock, ShiftLength) / ArcadeRules.TimeScale(ShiftLength);
         public float ArcadeRealLeft => Mathf.Max(0f, ArcadeRules.RealSeconds - ArcadeRealUsed);
         public bool ArcadeAllFound => allFoundAnnounced;
@@ -1164,7 +1219,7 @@ namespace Jobsite.Runtime
             Log("weather_decision", ev.Id, "q=" + o.Quality + ":" + option, Ecd("weather_decision"), o.Quality / 2f, ev.Cfr);
             LastKsa = Feedback(Jobsite.Core.Ksa.AIntervene, ev.Cfr, o.Quality == 2 ? "you made the call the conditions demanded." : "conditions changed; the plan has to change with them.");
             CrewGestures.Named("Dolores")?.React(o.Quality == 2 ? CrewGestures.Situation.Acknowledge : CrewGestures.Situation.Puzzled);
-            Say((o.Quality == 2 ? "Good call. " : "") + o.Feedback);
+            Say((o.Quality == 2 && !o.Feedback.StartsWith("Right") && !o.Feedback.StartsWith("That's") ? "Good call. " : "") + o.Feedback);
             AudioDirector.Play(o.Quality == 2 ? "success" : "click");
             PendingWeather = null; MenuOpen = false;
             tablet.Refresh();
@@ -1253,6 +1308,7 @@ namespace Jobsite.Runtime
             if (!Physics.Raycast(ray, out var hit, 16f, ~0, QueryTriggerInteraction.Collide) || !InReach(hit)) return "";
             actionable = true;
             var station = hit.collider.GetComponentInParent<CheckInStation>();
+            if (station != null && CheckedIn.Contains(station.Station)) { actionable = false; return ""; }
             if (station != null) return "E  " + (station.Station == CheckInStation.Kind.SignIn ? "Sign in" : "Take the " + CheckInStation.Words(station.Station));
             var crew = hit.collider.GetComponentInParent<CrewMember>();
             if (crew != null) return "E  Talk to " + crew.DisplayName;
@@ -1266,8 +1322,9 @@ namespace Jobsite.Runtime
             return "E  Photograph";
         }
 
+        static string Named(ControlLevel l) => l == ControlLevel.Ppe ? "PPE" : l == ControlLevel.Administrative ? "A reminder" : l == ControlLevel.Engineering ? "An engineered fix" : "Elimination";
         static string Feedback(Ksa k, string cfr, string text) =>
-            $"{KsaInfo.Domain(k)}  {KsaInfo.Name(k)}" + (string.IsNullOrEmpty(cfr) ? "" : $" · {cfr}") + ": " + text;
+            KsaInfo.Name(k) + (string.IsNullOrEmpty(cfr) ? "" : $" · {cfr}") + ": " + text;
 
         [Serializable] private sealed class EventRow
         { public string timestamp; public string kind; public string condition; public string detail; public float shiftSeconds; public string cfr; public string ksa; public float score; }

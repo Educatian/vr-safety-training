@@ -76,3 +76,4 @@ Each task ends green: compile, errors-only console, test or screenshot, then com
 - [x] V3.6 Sound: music by mood, new effects, separate music / effects / voice volume, mute.
 - [x] V3.7 Game feel: tiered impact, stop-work banner, control crate, markers.
 - [x] V3.8 Monday cords lie on the ground with a visible split jacket; the supply rack is a rack; crew tab shows one full story at a time; captions fade once read; soil piles are heaps with a soil surface.
+- [x] V3.9 Real playthrough without demo mode (2026-12-23, owner request): every episode, Hazard Hunt, practice round, settings, wrong answers, early end and small windows played in the browser; the bugs found are fixed. List, severity and screenshots: `docs/PlaytestReport_2026-12-23.md`.

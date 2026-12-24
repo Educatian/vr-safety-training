@@ -88,7 +88,10 @@ namespace Jobsite.Runtime
             hint.rectTransform.sizeDelta = new Vector2(0, 40); hint.rectTransform.anchoredPosition = new Vector2(0, 10);
             hint.font = Resources.Load<Font>("Fonts/BarlowCondensed-SemiBold") ?? Resources.GetBuiltinResource<Font>("LegacyRuntime.ttf"); hint.fontSize = 26; hint.color = Color.white; hint.alignment = TextAnchor.MiddleCenter; hint.raycastTarget = false;
             hint.text = "M, Esc or click to close";
-            closeHint = hint.gameObject;
+            // On its own strip: over the drawing it ran into the street labels.
+            var strip = UiKit.Box(frame, "CloseStrip", new Vector2(.5f, 0), new Vector2(.5f, 0), UiKit.A(UiKit.Surface, .94f), 10f); strip.pivot = new Vector2(.5f, 0); strip.sizeDelta = new Vector2(330, 46); strip.anchoredPosition = new Vector2(0, 10); strip.GetComponent<Image>().raycastTarget = false;
+            hint.transform.SetParent(strip, false); hint.rectTransform.anchorMin = Vector2.zero; hint.rectTransform.anchorMax = Vector2.one; hint.rectTransform.offsetMin = hint.rectTransform.offsetMax = Vector2.zero;
+            closeHint = strip.gameObject;
             Layout();
         }
 

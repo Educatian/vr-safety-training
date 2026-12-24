@@ -108,11 +108,13 @@ namespace Jobsite.Runtime
 
             var tape = UiKit.Rect(root, "Tape", new Vector2(.05f, .945f), new Vector2(.05f, .945f)); tape.pivot = new Vector2(0, .5f); tape.sizeDelta = new Vector2(168, 14); tape.anchoredPosition = Vector2.zero;
             var ti = tape.gameObject.AddComponent<Image>(); ti.sprite = UiKit.Tape; ti.type = Image.Type.Tiled; ti.pixelsPerUnitMultiplier = 3.4f; ti.color = Accent; ti.raycastTarget = false;
-            UiKit.Label(root, "COMPETENT PERSON", 104, UiKit.Ink, new Vector2(.049f, .83f), new Vector2(.62f, .94f), TextAnchor.MiddleLeft, true);
-            UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.62f, .835f));
+            var heading = UiKit.Label(root, "COMPETENT PERSON", 104, UiKit.Ink, new Vector2(.049f, .83f), new Vector2(.95f, .945f), TextAnchor.MiddleLeft, true);
+            heading.rectTransform.offsetMax = new Vector2(-460, 0); Fit(heading);   // up to the profile card, however narrow the window
+            var line1 = UiKit.Label(root, "One week on the Loblolly Creek Lift Station. You decide what's safe.", 27, UiKit.Soft, new Vector2(.05f, .79f), new Vector2(.95f, .835f));
+            line1.rectTransform.offsetMax = new Vector2(-460, 0); Fit(line1);
 
             // Who you are so far, and the two things you may want before playing.
-            var who = UiKit.Card(root, "Profile", new Vector2(.95f, .955f), new Vector2(.95f, .955f), UiKit.A(UiKit.Surface, .9f), 14f); who.pivot = Vector2.one; who.sizeDelta = new Vector2(430, 92);
+            var who = UiKit.Card(root, "Profile", new Vector2(.95f, .955f), new Vector2(.95f, .955f), UiKit.A(UiKit.Surface, .9f), 14f); who.pivot = Vector2.one; who.sizeDelta = new Vector2(430, Mathf.Min(92f, 108f / GameSettings.TextScale));   // never down onto the two buttons below
             var badge = UiKit.Box(who, "Badge", new Vector2(0, .5f), new Vector2(0, .5f), UiKit.AccentFill, 12f); badge.sizeDelta = new Vector2(60, 60); badge.anchoredPosition = new Vector2(48, 0); UiKit.IconAt(badge, "user", Vector2.one * .5f, Vector2.zero, 36, Accent);
             profile = UiKit.Label(who, "", 23, UiKit.Ink, Vector2.zero, Vector2.one); profile.rectTransform.offsetMin = new Vector2(94, 0); profile.supportRichText = true;
             Small(root, "Settings", "gear", new Vector2(.95f, .845f), 0, () => PauseMenu.Open());
@@ -174,7 +176,8 @@ namespace Jobsite.Runtime
             var b = UiKit.Card(root, name, min, max, fill, 15f);
             UiKit.IconAt(b, icon, new Vector2(0, .5f), new Vector2(52, 0), 48, ink == UiKit.OnAccent ? ink : Accent);
             var h = UiKit.Label(b, head, 39, ink, new Vector2(0, .42f), Vector2.one, TextAnchor.LowerLeft, true); h.rectTransform.offsetMin = new Vector2(94, 0);
-            var t = UiKit.Label(b, sub, 22, ink == UiKit.OnAccent ? UiKit.OnAccent : UiKit.Soft, Vector2.zero, new Vector2(1, .42f), TextAnchor.UpperLeft); t.rectTransform.offsetMin = new Vector2(94, 0); t.verticalOverflow = VerticalWrapMode.Truncate; t.rectTransform.offsetMax = new Vector2(-14, -3);
+            var t = UiKit.Label(b, sub, 22, ink == UiKit.OnAccent ? UiKit.OnAccent : UiKit.Soft, Vector2.zero, new Vector2(1, .42f), TextAnchor.UpperLeft); t.rectTransform.offsetMin = new Vector2(94, 0); t.rectTransform.offsetMax = new Vector2(-14, -3); Fit(t);
+            h.rectTransform.offsetMax = new Vector2(-14, 0); Fit(h);   // one line each, whatever the window
             UiKit.Press(b.gameObject, go, fill, hover); UiKit.Enter(b.gameObject);
             return b;
         }
@@ -237,9 +240,9 @@ namespace Jobsite.Runtime
                 float x0 = i * 1f / n, x1 = x0 + 1f / n - 0.012f;
                 var card = Panel(body, g.Id.ToString(), new Vector2(x0, 0), new Vector2(x1, 0.9f), UiKit.A(UiKit.Surface, .96f));
                 Art(card, "Gear/" + g.Id, new Vector2(0.1f, 0.58f), new Vector2(0.9f, 0.97f), new Rect(0, 0, 1, 1), true);
-                Text(card, g.Name, 26, Color.white, new Vector2(0.06f, 0.46f), new Vector2(0.94f, 0.57f), TextAnchor.MiddleLeft);
-                Text(card, g.Effect, 21, UiKit.Info, new Vector2(0.06f, 0.28f), new Vector2(0.94f, 0.46f), TextAnchor.UpperLeft);
-                Text(card, g.RealWorld, 18, UiKit.Muted, new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.28f), TextAnchor.UpperLeft);
+                Fit(Text(card, g.Name, 26, Color.white, new Vector2(0.06f, 0.47f), new Vector2(0.94f, 0.57f), TextAnchor.MiddleLeft));
+                Fit(Text(card, g.Effect, 21, UiKit.Info, new Vector2(0.06f, 0.29f), new Vector2(0.94f, 0.45f), TextAnchor.UpperLeft));
+                Fit(Text(card, g.RealWorld, 18, UiKit.Muted, new Vector2(0.06f, 0.14f), new Vector2(0.94f, 0.28f), TextAnchor.UpperLeft));
                 var owned = career.Has(g.Id);
                 var locked = career.Level < g.MinLevel;
                 var can = !owned && !locked && career.Points >= g.Cost;
@@ -306,6 +309,9 @@ namespace Jobsite.Runtime
             img.texture = tex; img.uvRect = uv; img.color = lit ? Color.white : new Color(.35f, .35f, .35f);
         }
 
+        // A card has a fixed height: at large text sizes the copy shrinks to its box instead of running over the button.
+        private static void Fit(Text t) { t.resizeTextForBestFit = true; t.resizeTextMaxSize = t.fontSize; t.resizeTextMinSize = 11; t.verticalOverflow = VerticalWrapMode.Truncate; }
+
         private void EpisodeCards()
         {
             var n = Episodes.All.Count;
@@ -322,12 +328,13 @@ namespace Jobsite.Runtime
                 var pic = UiKit.Box(card, "Picture", new Vector2(0, .47f), Vector2.one, Color.white, 16f); pic.offsetMin = new Vector2(5, 0); pic.offsetMax = new Vector2(-5, -5); pic.gameObject.AddComponent<Mask>(); pic.GetComponent<Image>().raycastTarget = false;
                 Art(pic, "Episodes/EP" + ep.Number, Vector2.zero, Vector2.one, new Rect(.17f, .06f, .66f, .88f), open);
                 var fade = UiKit.Rect(pic, "Fade", Vector2.zero, new Vector2(1, .6f)).gameObject.AddComponent<Image>(); fade.sprite = UiKit.Sheen; fade.color = UiKit.A(UiKit.Surface, .95f); fade.rectTransform.localScale = new Vector3(1, -1, 1); fade.raycastTarget = false;
-                var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, "EPISODE " + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, 20, open ? null : "lock");
-                if (best >= 0) { var done = UiKit.Strip(card, "Done", Vector2.one, Vector2.one, new Vector2(-18, -18), 0); UiKit.Pill(done, best + " XP", UiKit.GoodFill, UiKit.Good, 20, "check"); }
-                UiKit.Label(card, ep.Title, 42, UiKit.Ink, new Vector2(.07f, .405f), new Vector2(.96f, .51f), TextAnchor.MiddleLeft, true);
-                UiKit.Label(card, ep.Topic, 21, UiKit.Soft, new Vector2(.07f, .28f), new Vector2(.95f, .405f), TextAnchor.UpperLeft);
-                UiKit.Label(card, gated ? "Get competent first in: " + string.Join(", ", MasteryStore.CapstoneMissing().Select(a => $"{MasteryGate.AreaName(a)} ({MasteryGate.Practice(a)})"))
-                    : "29 CFR " + string.Join(" · ", ep.Standards), 17, gated ? UiKit.AccentHot : UiKit.Muted, new Vector2(.07f, .15f), new Vector2(.95f, .285f), TextAnchor.UpperLeft);
+                var pill = GameSettings.TextScale > 1.1f ? 14 : 20;     // two pills share the card's width at any text size
+                var tag = UiKit.Strip(card, "Tag", new Vector2(0, 1), new Vector2(0, 1), new Vector2(18, -18), 0); UiKit.Pill(tag, (1080f / GameSettings.TextScale * Screen.width / Screen.height < 1200f ? "EP " : "EPISODE ") + ep.Number, open ? Accent : UiKit.Raised, open ? UiKit.OnAccent : UiKit.Soft, pill, open ? null : "lock");
+                if (best >= 0) { var done = UiKit.Strip(card, "Done", Vector2.one, Vector2.one, new Vector2(-18, -18), 0); UiKit.Pill(done, best + " XP", UiKit.GoodFill, UiKit.Good, pill, "check"); }
+                Fit(UiKit.Label(card, ep.Title, 42, UiKit.Ink, new Vector2(.07f, .405f), new Vector2(.96f, .51f), TextAnchor.MiddleLeft, true));
+                Fit(UiKit.Label(card, ep.Topic, 21, UiKit.Soft, new Vector2(.07f, .29f), new Vector2(.95f, .405f), TextAnchor.UpperLeft));
+                Fit(UiKit.Label(card, gated ? "Get competent first in: " + string.Join(", ", MasteryStore.CapstoneMissing().Select(a => $"{MasteryGate.AreaName(a)} ({MasteryGate.Practice(a)})"))
+                    : "29 CFR " + string.Join(" · ", ep.Standards), 17, gated ? UiKit.AccentHot : UiKit.Muted, new Vector2(.07f, .15f), new Vector2(.95f, .285f), TextAnchor.UpperLeft));
                 var label = !ep.Playable ? "In production" : gated ? "Locked" : best >= 0 ? "Play again" : "Start";
                 var button = UiKit.Box(card, "Play", new Vector2(.06f, .035f), new Vector2(.94f, .135f), open ? UiKit.Raised : UiKit.A(UiKit.Raised, .45f), 11f);
                 UiKit.Label(button, label, 25, open ? UiKit.Ink : UiKit.Muted, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter, true);
@@ -340,7 +347,7 @@ namespace Jobsite.Runtime
         private void ResearchToggle(Transform root)
         {
             var box = UiKit.Box(root, "ResearchToggle", new Vector2(.72f, .025f), new Vector2(.95f, .075f), UiKit.A(UiKit.Raised, .92f), 10f); UiKit.Dress(box, 10f, false);
-            var label = UiKit.Label(box, "", 21, UiKit.Soft, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter);
+            var label = UiKit.Label(box, "", 21, UiKit.Soft, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter); label.rectTransform.offsetMin = new Vector2(12, 0); label.rectTransform.offsetMax = new Vector2(-12, 0); Fit(label);
             void Show() => label.text = GameSettings.ResearchConsent == 1 ? "Research data: sharing · tap to stop" : "Research data: off · tap to opt in";
             Show();
             UiKit.Press(box.gameObject, () => { GameSettings.ResearchConsent = GameSettings.ResearchConsent == 1 ? 0 : 1; PlayerPrefs.Save(); Show(); }, UiKit.A(UiKit.Raised, .92f), UiKit.Hover);
@@ -376,10 +383,10 @@ namespace Jobsite.Runtime
             NameTag.Hidden = true;
             Rig(true);
             Panel(canvas.transform, "LetterboxTop", new Vector2(0, 0.88f), Vector2.one, Color.black);
-            Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.12f), Color.black);
-            speakerText = Text(canvas.transform, "", 30, Accent, new Vector2(0.15f, 0.125f), new Vector2(0.85f, 0.17f), TextAnchor.LowerCenter);
-            captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.015f), new Vector2(0.88f, 0.115f), TextAnchor.MiddleCenter);
-            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.85f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
+            Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.16f), Color.black);   // tall enough for the speaker's name too
+            speakerText = Text(canvas.transform, "", 28, Accent, new Vector2(0.15f, 0.115f), new Vector2(0.85f, 0.155f), TextAnchor.MiddleCenter);
+            captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.012f), new Vector2(0.88f, 0.112f), TextAnchor.MiddleCenter);
+            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.7f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
             StartCoroutine(WatchSkip());
 
             // Title card over the Higgsfield key art.
@@ -450,7 +457,7 @@ namespace Jobsite.Runtime
             Panel(canvas.transform, "LetterboxBottom", Vector2.zero, new Vector2(1, 0.12f), Color.black);
             captionText = Text(canvas.transform, "", 34, Color.white, new Vector2(0.12f, 0.015f), new Vector2(0.88f, 0.115f), TextAnchor.MiddleCenter);
             speakerText = null;
-            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.85f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
+            Text(canvas.transform, MobileControls.Active ? "Tap · skip" : "Space or click · skip", 20, new Color(1, 1, 1, .45f), new Vector2(0.7f, 0.89f), new Vector2(0.98f, 0.99f), TextAnchor.MiddleRight);
             var fadeIn = Panel(canvas.transform, "FadeIn", Vector2.zero, Vector2.one, Color.black).gameObject.AddComponent<CanvasGroup>();
             StartCoroutine(WatchSkip());
 

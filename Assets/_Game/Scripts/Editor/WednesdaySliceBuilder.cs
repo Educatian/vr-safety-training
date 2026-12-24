@@ -80,7 +80,6 @@ namespace Jobsite.Editor
         static void Cover(Transform parent, Vector3 at)
         {
             var go = GameObject.CreatePrimitive(PrimitiveType.Cube);
-            Object.DestroyImmediate(go.GetComponent<Collider>());
             go.name = "PlywoodCover_HOLE";
             go.transform.SetParent(parent, true);
             go.transform.position = at;

@@ -1,5 +1,6 @@
 using System.Collections.Generic;
 using UnityEngine;
+using UnityEngine.SceneManagement;
 
 namespace Jobsite.Runtime
 {
@@ -7,14 +8,35 @@ namespace Jobsite.Runtime
     // shaped like tipped soil: a crest, slopes near the angle of repose, a slumped toe and lumps. All piles get it alike.
     public static class SoilPile
     {
+        // The build bakes the shaped heap into the scene. A scene opened any other way still gets a collider that fits.
+        [RuntimeInitializeOnLoadMethod(RuntimeInitializeLoadType.BeforeSceneLoad)]
+        private static void Hook() { SceneManager.sceneLoaded -= OnLoaded; SceneManager.sceneLoaded += OnLoaded; }
+        private static void OnLoaded(Scene s, LoadSceneMode m)
+        {
+            foreach (var root in s.GetRootGameObjects())
+                foreach (var ball in root.GetComponentsInChildren<SphereCollider>(true))
+                    if (ball.enabled && IsPile(ball.name, out _)) Ground(ball.GetComponent<MeshFilter>(), HeapFor(ball.transform));
+        }
+
+        static bool IsPile(string name, out bool gravel) { var n = name.ToLowerInvariant(); gravel = n.StartsWith("gravel"); return gravel || n.StartsWith("spoil") || n.StartsWith("topsoil"); }
+        static Mesh HeapFor(Transform t) => Heap(t.position.x * 1.7f + t.position.z * .9f, t.lossyScale);
+
         public static bool Shape(MeshFilter mf)
         {
-            if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name != "Sphere") return false;
-            var n = mf.name.ToLowerInvariant();
-            var gravel = n.StartsWith("gravel"); if (!gravel && !n.StartsWith("spoil") && !n.StartsWith("topsoil")) return false;
-            var p = mf.transform.position; mf.sharedMesh = Heap(p.x * 1.7f + p.z * .9f, mf.transform.lossyScale);
+            if (mf == null || mf.sharedMesh == null || mf.sharedMesh.name != "Sphere" || !IsPile(mf.name, out var gravel)) return false;
+            mf.sharedMesh = HeapFor(mf.transform);
+            Ground(mf, mf.sharedMesh);
             mf.GetComponent<MeshRenderer>().sharedMaterial = SurfaceKit.Make("soil", gravel ? new Color(.60f, .50f, .40f) : new Color(.43f, .215f, .125f));
             return true;
+        }
+
+        // The primitive came with a SphereCollider. Unity keeps those round, sized by the longest side: the 40 m trench spoil
+        // became an unseen 20 m ball around the excavator and the cut. The heap itself is what stops a boot now.
+        static void Ground(MeshFilter mf, Mesh heap)
+        {
+            if (mf.TryGetComponent<SphereCollider>(out var ball)) ball.enabled = false;
+            if (!mf.TryGetComponent<MeshCollider>(out var skin)) skin = mf.gameObject.AddComponent<MeshCollider>();
+            skin.sharedMesh = heap;
         }
 
         // Unit space of the sphere it replaces: radius .5, crest at y = .5, foot just under y = 0.

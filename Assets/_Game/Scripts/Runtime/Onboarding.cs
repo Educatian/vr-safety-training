@@ -16,6 +16,7 @@ namespace Jobsite.Runtime
         const string DoneKey = "onboarding_done";
         public static bool Done { get => PlayerPrefs.GetInt(DoneKey, 0) == 1; set { PlayerPrefs.SetInt(DoneKey, value ? 1 : 0); PlayerPrefs.Save(); } }
         public static bool Busy { get; private set; }      // a step card is up: the HUD objective waits its turn
+        public static bool Asking { get; private set; }    // the gate or practice card is up: answer it before walking on
         public static bool Wanted(ShiftDirector d) => d != null && !ArcadeMode.Active && !DemoAutoplay.Active;
 
         private ShiftDirector director;
@@ -51,7 +52,7 @@ namespace Jobsite.Runtime
         private bool AnyFound() => director.Session != null && director.Conditions.Any(c => director.Session.GetEvidence(c.Id).Detected);
         private void OnDisable() { Busy = false; if (root != null) root.gameObject.SetActive(false); }
         private void OnEnable() { if (root != null) root.gameObject.SetActive(true); }
-        private void OnDestroy() { Busy = false; if (root != null) Destroy(root.gameObject); if (beacon != null) Destroy(beacon); }
+        private void OnDestroy() { Asking = false; Busy = false; if (root != null) Destroy(root.gameObject); if (beacon != null) Destroy(beacon); }
 
         private void Finish()
         {
@@ -64,6 +65,7 @@ namespace Jobsite.Runtime
         {
             if (director == null || director.Session == null || steps == null) return;
             root.gameObject.SetActive(!PauseMenu.Paused);
+            Asking = shown == -1 && card != null;
             // The gate card comes first, before any control is asked for.
             if (shown == -2)
             {
@@ -80,7 +82,7 @@ namespace Jobsite.Runtime
             if (next == 5 && director.Episode.Number != 1) { Finish(); return; }
             if (next != shown) { if (shown >= 0 && next > shown) AudioDirector.Play("correct", .5f); shown = next; StepCard(next); }
             var tablet = director.MenuOpen; Busy = !tablet;
-            if (card != null) card.gameObject.SetActive(!tablet || next == 4 || next >= 6);
+            if (card != null) card.gameObject.SetActive((!tablet || next == 4 || next >= 6) && !HandsOn.Active && !(tablet && FirstPersonTablet.FullView && root.rect.width < 1700f));   // a hands-on task explains its own keys
             Place(next, tablet);
             Aim(next);
         }
@@ -119,7 +121,8 @@ namespace Jobsite.Runtime
         private Button Btn(string label, Vector2 at, float w, bool primary, Action go)
         {
             var b = UiKit.Box(card, label, Vector2.zero, Vector2.zero, primary ? UiKit.Accent : UiKit.Raised, 12f); b.pivot = Vector2.zero; b.anchoredPosition = at; b.sizeDelta = new Vector2(w, 66); UiKit.Dress(b, 12f);
-            UiKit.Label(b, label, 29, primary ? UiKit.OnAccent : UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter, true);
+            var t = UiKit.Label(b, label, 29, primary ? UiKit.OnAccent : UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.MiddleCenter, true);
+            t.rectTransform.offsetMin = new Vector2(16, 0); t.rectTransform.offsetMax = new Vector2(-16, 0); t.resizeTextForBestFit = true; t.resizeTextMaxSize = 29; t.resizeTextMinSize = 18;
             return UiKit.Press(b.gameObject, () => go(), primary ? UiKit.Accent : UiKit.Raised, primary ? UiKit.AccentHot : UiKit.Hover);
         }
 
@@ -130,7 +133,7 @@ namespace Jobsite.Runtime
                 "Yes. Every hazard is energy that can reach a person.", "Look for the energy: bare copper is live."),
             ("NAME IT", "Which rule does it break?", new[] { "Keep walkways lit", "Don't use worn or frayed cords", "Wear hearing protection" }, 1,
                 "Right. The rule is what makes it a finding and not an opinion.", "Match the rule to the thing in front of you: the cord itself."),
-            ("FIX IT", "What do you do about it?", new[] { "Tell everyone to step over it", "Hand out gloves", "Take it out of service" }, 2,
+            ("FIX IT", "What do you do about it?", new[] { "Tell crews to step over", "Hand out gloves", "Take it out of service" }, 2,
                 "That's the job. Remove the hazard and nobody has to be careful.", "That leans on people being careful. Get rid of the hazard."),
         };
 
@@ -167,7 +170,7 @@ namespace Jobsite.Runtime
             Clear();
             var (head, text, keyNames, _) = steps[i];
             card = UiKit.Card(root, "StepCard", new Vector2(.5f, 0), new Vector2(.5f, 0), UiKit.A(UiKit.Surface, .94f), 16f);
-            card.pivot = new Vector2(.5f, 0); card.sizeDelta = new Vector2(760, 116);
+            card.pivot = new Vector2(.5f, 0); card.sizeDelta = new Vector2(Mathf.Min(760, root.rect.width - 40), 116);
             stepHead = UiKit.Label(card, head, 25, UiKit.Accent, Vector2.zero, Vector2.one, TextAnchor.UpperLeft, true); stepHead.rectTransform.offsetMin = new Vector2(28, 0); stepHead.rectTransform.offsetMax = new Vector2(0, -16);
             stepText = UiKit.Label(card, text, 27, UiKit.Ink, Vector2.zero, Vector2.one, TextAnchor.UpperLeft); stepText.rectTransform.offsetMin = new Vector2(28, 0); stepText.rectTransform.offsetMax = new Vector2(keyNames == null ? -28 : -70 - 46 * keyNames.Length, -48);
             if (keyNames != null)
@@ -192,7 +195,16 @@ namespace Jobsite.Runtime
         {
             if (card == null || drill >= 0) return;
             if (!tablet && i >= 5)   // framing a photo or carrying a kit: the ground in front has to stay in view
-            { card.anchorMin = card.anchorMax = card.pivot = new Vector2(.5f, 1); card.anchoredPosition = new Vector2(0, -232); return; }
+            {
+                // Top left, under the status bar: centred, it sat on the very marker it was talking about.
+                var side = root.rect.width > 1300f ? 0f : .5f;
+                card.anchorMin = card.anchorMax = card.pivot = new Vector2(side, 1); card.anchoredPosition = new Vector2(side > 0 ? 0 : 28, side > 0 ? -232 : -132); return;
+            }
+            if (tablet && FirstPersonTablet.FullView)
+            {
+                // Full view: the page fills the middle. Under it, right of the radio line; at the left it sat on "Submit report".
+                card.anchorMin = card.anchorMax = card.pivot = new Vector2(1, 0); card.anchoredPosition = new Vector2(-88, 18); return;
+            }
             card.anchorMin = card.anchorMax = tablet ? new Vector2(0, 0) : new Vector2(.5f, 0);
             card.pivot = tablet ? Vector2.zero : new Vector2(.5f, 0); card.anchoredPosition = tablet ? new Vector2(28, 250) : new Vector2(0, 190);
         }
@@ -235,18 +247,27 @@ namespace Jobsite.Runtime
             var far = Vector3.Distance(cam.transform.position, c.PhotoBounds.center) > 9f;
             var ahead = cam.WorldToViewportPoint(c.PhotoBounds.center); var facing = ahead.z > 0 && ahead.x > .2f && ahead.x < .8f && ahead.y > .15f && ahead.y < .85f;
             var touch = MobileControls.Active;
-            stepText.text = far ? "Walk to the marker" : !facing ? "Turn toward the marker" : director.PhotoValid(c) ? (touch ? "All in frame. Aim under the marker, tap ACT" : "All in frame. Aim under the marker, press E") : Whole(cam, c.PhotoBounds) ? "Move closer so it fills more of the frame" : "Step back until all of it fits the view";
+            stepText.text = far ? "Walk to the marker" : !facing ? "Turn toward the marker" : !Sees(cam, c) ? "Something is in the way. Walk around it"
+                : director.PhotoValid(c) ? (touch ? "All in frame. Aim under the marker, tap ACT" : "All in frame. Aim under the marker, press E") : Whole(cam, cam.transform.rotation, c.PhotoBounds) ? "Move closer so it fills more of the frame"
+                : Whole(cam, Quaternion.LookRotation(c.PhotoBounds.center - cam.transform.position), c.PhotoBounds) ? "Turn until all of it is in view" : "Step back until all of it fits the view";
         }
 
-        private static bool Whole(Camera cam, Bounds b)
+        // Would all of it be in frame if the learner stood here and faced this way?
+        private static bool Whole(Camera cam, Quaternion facing, Bounds b)
         {
+            var back = Quaternion.Inverse(facing); var up = Mathf.Tan(cam.fieldOfView * .5f * Mathf.Deg2Rad); var across = up * cam.aspect;
             for (var i = 0; i < 8; i++)
             {
-                var p = cam.WorldToViewportPoint(b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)));
-                if (p.z <= 0 || p.x < 0 || p.x > 1 || p.y < 0 || p.y > 1) return false;
+                var p = back * (b.center + Vector3.Scale(b.extents, new Vector3((i & 1) == 0 ? -1 : 1, (i & 2) == 0 ? -1 : 1, (i & 4) == 0 ? -1 : 1)) - cam.transform.position);
+                if (p.z <= 0 || Mathf.Abs(p.x) > p.z * across || Mathf.Abs(p.y) > p.z * up) return false;
             }
             return true;
         }
+
+        // Nothing solid (a dumpster, a stack of block) between the learner and it.
+        private static bool Sees(Camera cam, SiteCondition c) =>
+            !Physics.Linecast(cam.transform.position, c.PhotoBounds.center + Vector3.up * c.PhotoBounds.extents.y, out var hit, ~0, QueryTriggerInteraction.Ignore)
+            || hit.collider.GetComponentInParent<SiteCondition>() == c || hit.collider.GetComponentInParent<SitePlayer>() != null;
 
         private static Transform Station(CheckInStation.Kind k) => FindObjectsByType<CheckInStation>(FindObjectsSortMode.None).FirstOrDefault(s => s.Station == k)?.transform;
         private static Vector3 Top(Transform t) { var r = t.GetComponentInChildren<Renderer>(); return r != null ? new Vector3(r.bounds.center.x, r.bounds.max.y, r.bounds.center.z) : t.position; }

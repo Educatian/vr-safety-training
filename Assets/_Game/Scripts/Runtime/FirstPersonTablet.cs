@@ -60,6 +60,7 @@ namespace Jobsite.Runtime
         public static bool FullView;
         private bool fullApplied;
         private GameObject expandIcon, collapseIcon;
+        private RectTransform viewButton;
 
         public static void ToggleFullView() => FullView = !FullView;
         private Vector3 frameScaleOrig;
@@ -85,7 +86,8 @@ namespace Jobsite.Runtime
             }
             foreach (var r in model.GetComponentsInChildren<Renderer>(true)) { r.shadowCastingMode = UnityEngine.Rendering.ShadowCastingMode.Off; r.receiveShadows = false; }
             foreach (var c in model.GetComponentsInChildren<Collider>(true)) Destroy(c);
-            canvas = screenRect != null ? screenRect.GetComponentInParent<Canvas>() : null;
+            // Include inactive: the tablet is put away when the scene starts, and without a canvas full view never opened.
+            canvas = screenRect != null ? screenRect.GetComponentInParent<Canvas>(true) : null;
             if (frame != null)
             {
                 frameBase = frame.anchoredPosition;
@@ -96,7 +98,7 @@ namespace Jobsite.Runtime
             FitPanel();
             if (oneHanded && gloveL != null) { gloveL.gameObject.SetActive(false); gloveL = null; }
             if (handsPrefab != null) RigHands();
-            FullView = false;
+            FullView = GameSettings.TextScale > 1.1f;   // large text: the handheld glass is too small for it
             BuildViewButton();
         }
 
@@ -455,15 +457,21 @@ namespace Jobsite.Runtime
             var c = ((RectTransform)canvas.transform).rect;
             frame.anchorMin = frame.anchorMax = frame.pivot = new Vector2(0.5f, 0.5f);
             frame.localScale = Vector3.one;
-            // Top 2% .. bottom 12% of the view: the radio line (bottom 3-11%) stays readable under the panel.
-            frame.sizeDelta = new Vector2(Mathf.Min(director != null && director.Finished ? 1180f : 900f, c.width - 80f), c.height * 0.86f);   // narrow column: short lines, more site visible
-            frame.anchoredPosition = new Vector2(0f, c.height * 0.05f);
+            // Top 2% .. bottom 14% of the view (20% at the largest text): the radio line stays readable under the panel.
+            var foot = Mathf.Lerp(.14f, .2f, (GameSettings.TextScale - 1f) * 2f);
+            frame.sizeDelta = new Vector2(Mathf.Min(director != null && director.Finished ? 1180f : 900f, c.width - 80f), c.height * (.98f - foot));   // narrow column: short lines, more site visible
+            frame.anchoredPosition = new Vector2(0f, c.height * (foot - .02f) / 2f);
             screenRect.anchorMin = Vector2.zero; screenRect.anchorMax = Vector2.one; screenRect.offsetMin = screenRect.offsetMax = Vector2.zero;
             frameBase = frame.anchoredPosition;
         }
 
+        // After a window resize the canvas follows a frame later than the camera; the page is fitted to the canvas.
+        private Vector2 fitCanvas;
+        private Vector2 CanvasSize => canvas != null ? ((RectTransform)canvas.transform).rect.size : Vector2.zero;
+
         private void ApplyView()
         {
+            fitCanvas = CanvasSize;
             fullApplied = FullView;
             if (FullView) FitFullView(); else FitPanel();
             // Full view: a lightly see-through panel so the site stays visible behind it (playtest feedback
@@ -472,6 +480,11 @@ namespace Jobsite.Runtime
             {
                 var col = bg.color; col.a = FullView ? 0.93f : 1f; UiKit.Skin(bg, col, FullView ? 16f : 26f);   // handheld: solid glass, or the bumpers show through
             }
+            // Full view: the X stands beside the page, where it can't cover a line that scrolls under it.
+            if (viewButton != null) { viewButton.SetParent(FullView ? frame : screenRect, false); viewButton.SetAsLastSibling(); }   // the page masks its own children
+            if (viewButton != null && canvas != null && FullView)
+                viewButton.anchoredPosition = new Vector2(Mathf.Min(54f, (((RectTransform)canvas.transform).rect.width - frame.rect.width) * .5f - 4f), -8f);
+            else if (viewButton != null) viewButton.anchoredPosition = new Vector2(-8f, -8f);
             if (expandIcon != null) expandIcon.SetActive(!FullView);
             if (collapseIcon != null) collapseIcon.SetActive(FullView);
         }
@@ -483,7 +496,7 @@ namespace Jobsite.Runtime
             var go = new GameObject("FullViewButton", typeof(RectTransform), typeof(Image), typeof(Button));
             go.transform.SetParent(screenRect, false);
             go.transform.SetAsLastSibling();
-            var r = (RectTransform)go.transform;
+            var r = viewButton = (RectTransform)go.transform;
             r.anchorMin = r.anchorMax = r.pivot = Vector2.one; r.sizeDelta = new Vector2(46, 46); r.anchoredPosition = new Vector2(-8, -8);
             UiKit.Skin(go.GetComponent<Image>(), UiKit.Hover, 10f);
             go.GetComponent<Button>().onClick.AddListener(() => { AudioDirector.Play("click"); ToggleFullView(); });
@@ -562,13 +575,13 @@ namespace Jobsite.Runtime
         {
             if (model == null || director == null) return;
             if (director.Finished != wideApplied) { wideApplied = director.Finished; if (wideApplied && !DemoAutoplay.Active) FullView = true; ApplyView(); }
-            if (FullView != fullApplied || cam.pixelWidth != fitW || cam.pixelHeight != fitH) ApplyView();
+            if (FullView != fullApplied || cam.pixelWidth != fitW || cam.pixelHeight != fitH || CanvasSize != fitCanvas) ApplyView();
             var open = director.MenuOpen && !PauseMenu.Paused;
             raise = Application.isBatchMode ? (open ? 1f : 0f)          // headless captures: no mid-animation frames
                 : Mathf.MoveTowards(raise, open ? 1f : 0f, Time.unscaledDeltaTime / 0.28f);
             var e = raise * raise * (3f - 2f * raise);     // smoothstep
 
-            var carrying = director.Carrying && !open;
+            var carrying = director.Carrying && !open && !HandsOn.Active;
             model.gameObject.SetActive(e > 0.01f && !FullView || carrying);
             if (tablet != null) tablet.gameObject.SetActive(e > 0.01f);
             if (screen != null) screen.gameObject.SetActive(e > 0.01f);

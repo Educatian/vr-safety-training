@@ -70,7 +70,7 @@ namespace Jobsite.Core
                 {
                     new CameraShot(V(-6, 14, -10), V(8, 9, -2), V(18, 0, 18), 6f),
                     new CameraShot(V(10, 1.8f, -1), V(12.5f, 1.7f, 1.2f), V(12.8f, 1.5f, 3.6f), 5f),
-                    new CameraShot(V(26, 2.4f, 18), V(22, 1.6f, 20), V(20, 0.3f, 22.5f), 6f),
+                    new CameraShot(V(14.5f, 2.2f, 25.5f), V(17f, 1.7f, 24.4f), V(21, 0.8f, 21), 6f),
                 },
                 new[]
                 {
@@ -116,7 +116,7 @@ namespace Jobsite.Core
                 new[]
                 {
                     new CameraShot(V(30, 18, 16), V(36, 13, 22), V(46, 4, 32), 6f),
-                    new CameraShot(V(30.5f, 1.6f, 30), V(31, 4.6f, 30.5f), V(33.6f, 4.8f, 32), 5f),
+                    new CameraShot(V(29.6f, 1.6f, 35.2f), V(30.2f, 4.2f, 34.8f), V(33.9f, 4.2f, 32), 5f),
                     new CameraShot(V(45.5f, 6.1f, 33), V(44.5f, 6f, 32), V(41.6f, 4.2f, 30.6f), 6f),
                 },
                 new[]

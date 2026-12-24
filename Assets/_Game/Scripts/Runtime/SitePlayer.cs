@@ -25,7 +25,7 @@ namespace Jobsite.Runtime
         public bool HasLooked { get; private set; }       // HUD tutorial: the learner has dragged the view at least once
         private bool dragging;
         public void Configure(Camera camera, ShiftDirector shift) { view = camera; director = shift; }
-        private void Awake() { controller = GetComponent<CharacterController>(); controller.minMoveDistance = 0f; }   // the default drops steps under 1 mm, which is most of them at very high frame rates
+        private void Awake() { controller = GetComponent<CharacterController>(); controller.minMoveDistance = 0f; if (view != null) view.nearClipPlane = .15f; }   // near plane inside the body radius, or a wall at arm's length is cut open; the default drops steps under 1 mm, which is most of them at very high frame rates
 
         private void Update()
         {
@@ -41,7 +41,7 @@ namespace Jobsite.Runtime
                 if (MobileControls.TakeMap()) FindFirstObjectByType<Minimap>()?.Toggle();
             }
             // A hands-on task owns E / F / Q and (when it freezes them) movement or the view; the player can still look/walk.
-            if (HandsOn.Active) { HandsOnControl(keys, mouse); return; }
+            if (HandsOn.OwnsInput) { HandsOnControl(keys, mouse); return; }
             // Controller: Start pause, Y/View tablet, B back, LB site map (GamepadSupport).
             if (Gamepad.current != null && !Typing)
             {
@@ -75,7 +75,7 @@ namespace Jobsite.Runtime
             }
             if (keys.tabKey.wasPressedThisFrame) { director.ToggleTablet(); Release(); }
             if (director.MenuOpen && !Typing && keys.fKey.wasPressedThisFrame) FirstPersonTablet.ToggleFullView();   // full view / handheld
-            if (director.MenuOpen || director.Finished) { Release(); return; }
+            if (director.MenuOpen || director.Finished || Onboarding.Asking) { Release(); return; }
 
             // Mouse drag looks (a drag that starts on UI, e.g. the minimap, doesn't).
             if (mouse.leftButton.wasPressedThisFrame || mouse.rightButton.wasPressedThisFrame)
@@ -122,7 +122,7 @@ namespace Jobsite.Runtime
         // A controller with no keyboard/mouse attached.
         private void PadOnly()
         {
-            if (Gamepad.current == null || director.MenuOpen || director.Finished) return;
+            if (Gamepad.current == null || director.MenuOpen || director.Finished || Onboarding.Asking) return;
             Look(GamepadSupport.Look(Time.deltaTime));
             Walk(GamepadSupport.Move, GamepadSupport.Hurry);
             if (GamepadSupport.Pressed(g => g.buttonSouth)) director.Interact();
@@ -131,7 +131,7 @@ namespace Jobsite.Runtime
         // Phones/tablets: stick moves, right-side drag looks, ACT interacts (MobileControls).
         private void TouchUpdate()
         {
-            if (director.MenuOpen || director.Finished) return;
+            if (director.MenuOpen || director.Finished || Onboarding.Asking) return;
             Look(MobileControls.TakeLook());
             Walk(MobileControls.Move, false);
             if (MobileControls.TakeAct()) director.Interact();
@@ -147,12 +147,14 @@ namespace Jobsite.Runtime
         private void Walk(Vector2 axis, bool hurry)
         {
             axis = Vector2.ClampMagnitude(axis, 1);
+            if (controller.isGrounded && fallSpeed < -10f) director.Say("Dolores: You just fell a full story! Watch every edge and every hole up there.");
             fallSpeed = controller.isGrounded ? -2 : fallSpeed - 18 * Time.deltaTime;
             var speed = hurry ? 2.5f : 1.4f;
             controller.Move((transform.forward * axis.y * speed + transform.right * axis.x * speed + Vector3.up * fallSpeed) * Time.deltaTime);
             if (axis.sqrMagnitude > 0.01f && controller.isGrounded && (stepClock += Time.deltaTime * speed) > 1.05f)
             { stepClock = 0; Footstep(); }
             KeepInZone();
+            OutOfTheCut();
         }
 
         // Loose clay outside, the older hard-surface steps on slabs, decks and mats; never the same clip twice running.
@@ -161,6 +163,28 @@ namespace Jobsite.Runtime
             stepIndex += Random.Range(1, 3);
             var hard = Physics.Raycast(transform.position + Vector3.up * .3f, Vector3.down, out var hit, 1.2f, ~0, QueryTriggerInteraction.Ignore) && !hit.collider.name.ToLowerInvariant().Contains("ground");
             AudioDirector.Play(hard ? "step_" + stepIndex % 3 : "gravel_" + stepIndex % 4, Random.Range(.36f, .5f));
+        }
+
+        // The trench is 6 ft deep with sheer walls: a learner who stepped in could never get out again. Nobody goes into an
+        // unprotected cut, so Dolores calls them straight back up to the nearest clear spot on the edge.
+        private float inCut;
+        private void OutOfTheCut()
+        {
+            var p = transform.position;
+            if (p.y > -1f) { inCut = 0f; return; }
+            if ((inCut += Time.deltaTime) < .9f) return;
+            inCut = 0f;
+            for (var step = 0; step < 40; step++)
+                foreach (var side in new[] { -1f, 1f })
+                    foreach (var along in new[] { step * .75f, -step * .75f })
+                    {
+                        var at = new Vector3(p.x + side * 1.9f, .05f, p.z + along);
+                        if (Physics.CheckCapsule(at + Vector3.up * .6f, at + Vector3.up * 1.5f, controller.radius + .05f, ~0, QueryTriggerInteraction.Ignore)) continue;
+                        if (!Physics.Raycast(at + Vector3.up * .5f, Vector3.down, out var floor, 1f, ~0, QueryTriggerInteraction.Ignore) || floor.point.y < -.2f) continue;
+                        controller.enabled = false; transform.position = at; controller.enabled = true; fallSpeed = 0f;
+                        director.Say("Dolores: Out of the cut, now! No one goes in without protection and a way out.");
+                        return;
+                    }
         }
 
         // Today's controlled work zone (per episode): walking out is stopped with a reason, not an invisible wall.
